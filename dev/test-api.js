@@ -363,6 +363,20 @@ ok(r.data.kpi.jSent === 1 && r.data.kpi.jUnread === 0, '晨報週誌統計', r.d
   ok(e2.gas.checkFormats() >= 2 && e2.gas.repairText() >= 2 && e2.gas.checkFormats() === 0 && vs._rows[vs._rows.length - 1][2] === '09:12', '格式：修復後整張表回到純文字');
 }
 
+// --- 匯入月行事曆 ---
+{
+  const e0 = seed(load(), { sample: false });
+  const items = [
+    { who: 'jill', date: '2026-12-01', text: '信義/南京營運視察' }, { who: 'jill', date: '2026-12-01', text: 'with peggy 稽核' },
+    { who: 'jill', date: '2026-12-02', text: '休1' }, { who: 'jill', date: '2026-12-03', text: 'HQ | 月報製作' }, { who: 'jill', date: '2026-12-04', text: '9-18 營運督導會議' },
+    { who: 'jill', date: '2026-12-05', text: '板橋府中 | QSC' }, { who: 'jill', date: '2026-12-06', text: '台北公館內訓' }, { who: 'nobody', date: '2026-12-06', text: '台北公館' }];
+  let x = e0.gas.importSchedule_(items, true, 'robert');
+  const sig = x.events.map(e => e.date.slice(8) + e.type + e.place).join(',');
+  ok(sig === '01巡店台北信義店,01巡店台北南京店,02請假休1,03內勤HQ | 月報製作,04會議9-18 營運督導會議,05巡店板橋府中店,06訓練台北公館店' && x.skipped.length === 2 && e0.gas.Store.rows('events').length === 0, '匯入行事曆：分類正確、預覽不寫入', { sig, sk: x.skipped });
+  x = e0.gas.importSchedule_(items, false, 'robert'); ok(x.added === 7 && e0.gas.Store.rows('events').length === 7, '匯入行事曆：實際寫入');
+  x = e0.gas.importSchedule_(items, false, 'robert'); ok(x.added === 0 && e0.gas.Store.rows('events').length === 7, '匯入行事曆：重複執行不會重複加');
+}
+
 // --- 不出現在系統的門市 ---
 {
   const e1 = seed(load({ props: { STORE_HIDE: '板橋府中' } }));
