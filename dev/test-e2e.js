@@ -33,6 +33,13 @@ const URL_ = 'http://localhost:' + process.env.PORT + '/';
   ok(await p.locator('.sheet .item [data-act=t-nudge]').count() === 2, '門市頁有 2 筆待辦');
   ok(await p.evaluate(() => { const b = document.querySelector('.sheet-body'); return b.scrollWidth <= b.clientWidth; }), '門市頁沒有水平捲動');
   await shot(p, '2-store');
+  ok(/Google 評論/.test(await p.textContent('.sheet-body')) && /★ 4\.1/.test(await p.textContent('.sheet-body')) && /▼ -0\.1/.test(await p.textContent('.sheet-body')), '門市頁有 Google 評論的星等與本週變化');
+  ok(await p.locator('.item.rv').count() === 2 && await p.locator('.item.rv .chip.today').count() === 1, '門市頁列出近 30 天負評，本週新增的有標記');
+  await p.locator('.item.rv').first().locator('input').fill('已回覆評論並提醒門市');
+  await p.locator('.item.rv').first().locator('[data-act=rv-set][data-status="處理中"]').click(); ok(await toast(p, /已更新處理狀況/), '負評可以標記處理狀況');
+  await p.waitForSelector('.item.rv .chip.warn'); ok(/已回覆評論並提醒門市/.test(await p.locator('.item.rv').first().textContent()), '負評的處理說明有留下');
+  await p.locator('.sec', { hasText: 'Google 評論' }).scrollIntoViewIfNeeded(); await shot(p, '2b-reviews');
+  ok(await p.evaluate(() => { const b = document.querySelector('.sheet-body'); return b.scrollWidth <= b.clientWidth; }), '加了評論區後門市頁仍沒有水平捲動');
   await p.locator('[data-act=t-nudge]').first().click(); ok(await toast(p, /已催辦/), '催辦');
   await p.waitForSelector('[data-act=t-nudge][disabled]');
   // 回報 → 提示重複 → 併單

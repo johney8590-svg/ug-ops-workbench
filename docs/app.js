@@ -213,6 +213,26 @@
     SP = { store: name, d: null, mode: onsite ? '現場' : '遠端', kind: '監視器抽查', slot: '', shotTime: '', shotDate: '', shotSrc: '', checks: {}, note: '', talk: '', fb: '', nudges: [], todos: [], body: body };
     reloadStore();
   }
+  /* Google 評論：跟公司接到的客訴分開的一區 */
+  function reviewsHtml(v) {
+    if (!v) return '';
+    var wk = v.wk === null || v.wk === undefined ? '<span class="muted">累積中</span>' : (v.wk > 0 ? '<span class="up">▲ +' + v.wk.toFixed(1) + '</span>' : v.wk < 0 ? '<span class="down">▼ ' + v.wk.toFixed(1) + '</span>' : '<span class="flat">─ 持平</span>');
+    var h = '<div class="sec"><h2>Google 評論</h2><span class="small muted right">更新 ' + esc(String(v.at).slice(5, 16)) + '</span></div>' +
+      '<div class="kpis"><div class="kpi"><div class="k">目前星等</div><div class="v num">★ ' + Number(v.rating).toFixed(1) + '</div><div class="s num">共 ' + v.reviews + ' 則</div></div>' +
+      '<div class="kpi"><div class="k">本週變化</div><div class="v num">' + wk + '</div><div class="s num">' + (v.wkFrom ? '比 ' + esc(md(v.wkFrom)) + '・新增 ' + Math.max(0, v.wkNew) + ' 則' : '記滿幾天後顯示') + '</div></div>' +
+      '<div class="kpi"><div class="k">負評未處理</div><div class="v num' + (v.open ? ' down' : '') + '">' + v.open + '</div><div class="s">近 ' + v.days + ' 天 1～2 星</div></div></div>';
+    h += '<div class="card">' + (v.neg.length ? v.neg.map(function (n) {
+      var cls = n.status === '已處理' ? 'good' : n.status === '處理中' ? 'warn' : 'bad';
+      return '<div class="item rv"><div class="row"><span class="title num">' + '★'.repeat(n.stars) + '<span class="muted">' + '★'.repeat(5 - n.stars) + '</span></span><span class="small muted">' + esc(md(n.date)) + '</span>' +
+        (n.fresh ? '<span class="chip today">本週新增</span>' : '') + '<span class="chip ' + cls + ' right">' + esc(n.status) + '</span></div>' +
+        '<div class="pre rvtext">' + (n.text ? esc(n.text) : '<span class="muted">（只給星等，沒有留言）</span>') + '</div>' +
+        (n.by ? '<div class="small muted">' + esc(n.by) + '・' + esc(md(n.at)) + (n.note ? '：' + esc(n.note) : '') + '</div>' : '') +
+        (v.canEdit ? '<div class="rvact"><input type="text" maxlength="300" placeholder="處理說明（可不填）" value="' + esc(n.note) + '" aria-label="處理說明"><div class="seg">' + v.statuses.map(function (x) {
+          return '<button data-act="rv-set" data-id="' + esc(n.id) + '" data-status="' + esc(x) + '" aria-pressed="' + (x === n.status) + '">' + esc(x) + '</button>'; }).join('') + '</div></div>' : '') + '</div>';
+    }).join('') : '<div class="empty">近 ' + v.days + ' 天沒有 1～2 星負評</div>') + '</div>' +
+      '<div class="small muted rvfoot">這裡是顧客在 Google 地圖留的評論，跟上面公司接到的客訴分開計算；處理狀況只記在工作台。</div>';
+    return h;
+  }
   function reloadStore() {
     var sp = SP, k = keyOf('store', { store: sp.store }), had = C[k];
     var show = function (d) { sp.d = d; if (!sp.slot) sp.slot = ['開班', '營業中', '閉店'].filter(function (x) { return d.cam.indexOf(x) < 0; })[0] || '開班'; renderStore(); };
@@ -296,6 +316,7 @@
       (d.qsc.fails.length ? '<div class="small muted">上次未達標，這次順便確認：</div><div class="chips">' + d.qsc.fails.map(function (f) { return '<span class="chip warn">' + esc(f) + '</span>'; }).join('') + '</div>' : '') + '</div>';
     if (d.complaints) h += '<div class="sec"><h2>客訴</h2>' + (/^https:\/\//.test(d.complaints.url) ? '<a class="btn sm right" target="_blank" rel="noopener noreferrer" href="' + esc(d.complaints.url) + '">開啟客訴紀錄表</a>' : '') + '</div>' +
       '<div class="kpis"><div class="kpi"><div class="k">未結案</div><div class="v num' + (d.complaints.open ? ' down' : '') + '">' + d.complaints.open + '</div></div><div class="kpi"><div class="k">本月</div><div class="v num">' + d.complaints.m + '</div></div><div class="kpi"><div class="k">近 90 天</div><div class="v num">' + d.complaints.d90 + '</div></div></div>';
+    h += reviewsHtml(d.reviews);
     h += '<div class="sec"><h2>待辦（' + d.todos.length + '）</h2><button class="btn sm right" data-act="report">＋ 拍照回報</button></div><div class="card">' +
       (d.todos.length ? d.todos.map(function (t) { return todoHtml(t, 'store'); }).join('') : '<div class="empty">沒有未結案的待辦</div>') + '</div>';
     if (d.anomaly && d.anomaly.length) h += '<div class="sec"><h2>本月物料異常通報（' + d.anomaly.length + '）</h2></div><div class="note">當月新增的只是通報，相關部門處理中，不算待辦；跨月還沒處理完才會列入逾期。</div><div class="card">' + d.anomaly.map(function (t) { return todoHtml(t, 'store'); }).join('') + '</div>';
@@ -723,6 +744,15 @@
       var groups = {}, order = []; (S.home.others || []).forEach(function (x) { var k = x.sup || '尚未指定督導'; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(x); });
       openSheet('其他門市', '<p class="muted small">選一間門市就能看它的狀況、填訪店紀錄。</p><input type="text" id="st-q" placeholder="輸入店名或督導名字篩選" autocomplete="off">' +
         order.map(function (k) { return '<div class="grp"><div class="sec"><h2>' + esc(k) + '</h2></div><div class="pick">' + groups[k].map(function (x) { return '<button class="btn sm" data-act="st-pick" data-q="' + esc(x.store + ' ' + x.sup) + '" data-store="' + esc(x.store) + '">' + esc(x.store) + '</button>'; }).join('') + '</div></div>'; }).join(''));
+    },
+    'rv-set': function (b) {
+      var sp = SP; if (!sp || !sp.d) return;
+      var box = b.closest('.rvact'), note = box ? box.querySelector('input').value : '';
+      busy(b, api('review.set', { store: sp.store, id: b.dataset.id, status: b.dataset.status, note: note })).then(function (r) {
+        if (SP !== sp) return;
+        sp.d.reviews = r.reviews; C[keyOf('store', { store: sp.store })] = sp.d; saveCache(); renderStore(); toast('已更新處理狀況');
+        delete C[keyOf('home', {})];
+      }).catch(oops);
     },
     'st-pick': function (b) { var n = b.dataset.store; closeSheet(true); openStore(n, true); },
     'b-sup': function (b) { S.as = b.dataset.who; go('home'); },

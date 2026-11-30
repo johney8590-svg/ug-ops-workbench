@@ -232,3 +232,11 @@ td:hover > .pg-add,.pg-add:focus{opacity:1}
 .mt.done .mt-t{color:var(--muted);text-decoration:line-through}
 .mt-t{font-weight:600}
 details.more .item.mt{padding:10px 0;border-top:1px solid var(--line)}
+
+/* Google 評論 */
+.flat{color:var(--warn-ink)}
+.item.rv .rvtext{margin:6px 0;font-size:14px;line-height:1.7}
+.item.rv .rvact{margin-top:8px}
+.item.rv .rvact input{width:100%}
+.item.rv .rvact .seg button{min-height:36px;padding:4px;font-size:13px}
+.rvfoot{margin-top:6px}

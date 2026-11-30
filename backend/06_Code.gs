@@ -33,6 +33,7 @@ const ACTIONS = {
   'mytodo.add':    { fn: myTodoAdd_ },
   'mytodo.done':   { fn: myTodoDone_ },
   'mytodo.delete': { fn: myTodoDelete_ },
+  'review.set':    { fn: reviewSet_ },
   'board':         { fn: board_, read: true },
   'line.status':   { fn: lineStatus_, read: true },
   'line.code':     { fn: lineCode_ },
@@ -46,7 +47,7 @@ function route_(req) {
   if (action === 'login') return login_(d);
   if (action === 'logout') return logout_(req.token);
   const me = auth_(req.token);
-  VIEWER_ = me;
+  VIEWER_ = me; REVIEWS_ = null;
   // 一次要好幾個畫面的資料（只限查詢類），省掉來回連線的時間；其中一個失敗不影響其他
   if (action === 'batch') {
     if (yes_(me.mustChange)) fail_('請先變更初始密碼', 'must_change');

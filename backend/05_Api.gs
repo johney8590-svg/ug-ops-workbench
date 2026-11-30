@@ -73,6 +73,8 @@ function storeCard_(s, c, todayPlaces) {
   if (late) { reasons.push(['bad', '其中逾期 ' + late]); score += 2 * late; }
   if (days === null) { reasons.push(['warn', '尚無關心紀錄']); score += 2; }
   else if (days >= 7) { reasons.push(['warn', days + ' 天未關心']); score += days >= 14 ? 3 : 2; }
+  const negNew = reviewNewCount_(s.store);
+  if (negNew) { reasons.push(['bad', 'Google 新負評 ' + negNew]); score += negNew; }
   const bare = s.store.replace(/店$/, '');
   const anomNew = c.anom.filter(function (t) { return t.store === s.store; }).length;
   if (anomNew) reasons.push(['info', '本月物料異常 ' + anomNew]);
@@ -129,7 +131,7 @@ function store_(me, d) {
   const visits = c.visits.filter(function (v) { return v.store === name; }).sort(function (a, b) { return (b.date + b.time).localeCompare(a.date + a.time); }).slice(0, 8).map(visitView_);
   const lc = lastContact_(name, c.visits);
   return { store: name, zone: s.zone, supervisor: s.supervisor ? nameOf_(s.supervisor) : (s.supName || '未指定'), today: c.today, asOf: c.M.asOf, m: metricView_(mOf_(c.M, name)), qsc: qscOf_(name),
-    todos: todos, complaints: complaintStats_(name), anomaly: c.anom.filter(function (t) { return t.store === name; }).map(function (t) { return todoView_(t, c.today); }), visits: visits, cam: camSlots_(name, c.wk, c.visits), last: lc ? { date: lc.date, mode: lc.mode } : null,
+    todos: todos, complaints: complaintStats_(name), reviews: reviewStats_(me, name), anomaly: c.anom.filter(function (t) { return t.store === name; }).map(function (t) { return todoView_(t, c.today); }), visits: visits, cam: camSlots_(name, c.wk, c.visits), last: lc ? { date: lc.date, mode: lc.mode } : null,
     slots: SLOTS, slotRule: SLOT_RULE };
 }
 

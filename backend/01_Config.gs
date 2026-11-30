@@ -17,6 +17,8 @@ const TABS = {
   posts:    ['id', 'cat', 'title', 'body', 'fileId', 'fileName', 'fileUrl', 'fileUpdated', 'state', 'createdAt', 'createdBy', 'approvedAt', 'approvedBy'],
   postacks: ['postId', 'account', 'at'],
   mytodos:  ['id', 'createdAt', 'owner', 'by', 'text', 'store', 'due', 'note', 'doneAt', 'doneBy'],
+  reviewlog: ['id', 'store', 'status', 'note', 'by', 'at'],
+  ratings:  ['date', 'data'],
   calendar: ['date', 'name', 'kind'],
   sessions: ['tokenHash', 'account', 'expires'],
   log:      ['at', 'account', 'action', 'detail']

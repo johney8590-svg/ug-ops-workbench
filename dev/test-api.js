@@ -434,6 +434,41 @@ ok(r.data.kpi.jSent === 1 && r.data.kpi.jUnread === 0, '晨報週誌統計', r.d
   r = c4b('ext.note', { id: 'C2026-2', text: '已致電顧客', help: true }, tj); ok(r.ok && r.data.todo.help, '客訴：可以補充說明並請營運經理協助', r);
 }
 
+// --- Google 評論（評論監測的資料） ---
+{
+  const U = 'https://johney8590-svg.github.io/ug-review-monitor/data/dashboard.json';
+  const sec = d => Date.parse(d + 'T04:00:00Z') / 1000, { TODAY } = require('./seed'), add = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
+  const web = {}; web[U] = { stores: [{ name: 'UG台北信義店', rating: 4.1, reviews: 909 }, { name: 'UG台北南京店', rating: 4.6, reviews: 120 }, { name: 'UG不存在店', rating: 3, reviews: 5 }, { name: 'UG中山大直店', rating: 4, reviews: 9 }],
+    gReviews: [{ store: 'UG台北信義店', stars: 1, ts: sec(add(TODAY, -2)), id: 'R1', author: '王小明', text: '等很久 態度不佳' }, { store: 'UG台北信義店', stars: 2, ts: sec(add(TODAY, -20)), id: 'R2', author: '陳小美', text: '飲料太甜' },
+      { store: 'UG台北信義店', stars: 1, ts: sec(add(TODAY, -60)), id: 'R3', author: 'x', text: '很久以前' }, { store: 'UG台北信義店', stars: 5, ts: sec(add(TODAY, -1)), id: 'R4', author: 'y', text: '好喝' },
+      { store: 'UG台北南京店', stars: 3, ts: sec(add(TODAY, -1)), id: 'R5', author: 'z', text: '普通' }] };
+  const e9 = seed(load({ web }), { sample: false });
+  const c9 = (action, data, token) => JSON.parse(e9.gas.doPost({ postData: { contents: JSON.stringify({ action, data, token }) } }).content);
+  e9.gas.Store.append('ratings', { date: add(TODAY, -6), data: JSON.stringify({ '台北信義店': [4.3, 900] }) });
+  e9.gas.Store.append('ratings', { date: add(TODAY, -60), data: '{}' });
+  const s1 = e9.gas.syncReviews_();
+  ok(s1.stores === 2 && s1.neg === 2 && s1.miss.length === 1 && s1.miss[0] === 'UG不存在店' && s1.base === add(TODAY, -6), 'Google 評論：同步後對到門市、隱藏門市不算對不到', s1);
+  ok(e9.gas.Store.rows('ratings', true).length === 2 && !e9.gas.Store.rows('ratings', true).some(x => x.date === add(TODAY, -60)), 'Google 評論：每天記一筆星等，太舊的會清掉');
+  e9.gas.syncReviews_(); ok(e9.gas.Store.rows('ratings', true).filter(x => x.date === TODAY).length === 1, 'Google 評論：同一天重跑不會重複記');
+  const tj = c9('login', { account: 'jill', password: 'ugdemo1234' }).data.token, tg = c9('login', { account: 'gongwu', password: 'ugdemo1234' }).data.token;
+  r = c9('store', { store: '台北信義店' }, tj); const rv = r.ok && r.data.reviews;
+  ok(rv && rv.rating === 4.1 && rv.reviews === 909 && rv.wk === -0.2 && rv.wkNew === 9 && rv.wkFrom === add(TODAY, -6), 'Google 評論：門市頁有目前星等與跟一週前比的變化', rv);
+  ok(rv && rv.neg.length === 2 && rv.neg[0].id === 'R1' && rv.neg[0].fresh && !rv.neg[1].fresh && rv.neg[0].status === '待處理' && rv.open === 2 && rv.canEdit, 'Google 評論：只列近 30 天的 1～2 星，預設待處理', rv);
+  ok(!/王小明|陳小美/.test(JSON.stringify(r)) && !/王小明|陳小美/.test(JSON.stringify(e9.cache)), 'Google 評論：評論者名稱不進工作台');
+  ok(!(r.data.todos || []).some(t => /等很久/.test(t.text)) && !c9('todo.list', {}, tj).data.todos.some(t => /等很久|飲料太甜/.test(t.text)), 'Google 評論：不會混進待辦／客訴');
+  r = c9('store', { store: '台北南京店' }, tj); ok(r.ok && r.data.reviews.rating === 4.6 && r.data.reviews.wk === null && r.data.reviews.neg.length === 0, 'Google 評論：沒有一週前紀錄的店，變化先留空', r.ok ? r.data.reviews : r);
+  r = c9('home', {}, tj); const cd = r.data.cards.find(c => c.store === '台北信義店');
+  ok(cd && cd.reasons.some(x => x[1] === 'Google 新負評 1'), 'Google 評論：門市卡片標出近 7 天未處理的新負評', cd && cd.reasons);
+  r = c9('review.set', { store: '台北信義店', id: 'R1', status: '處理中', note: '已回覆評論' }, tj);
+  ok(r.ok && r.data.reviews.neg[0].status === '處理中' && r.data.reviews.neg[0].note === '已回覆評論' && r.data.reviews.neg[0].by, 'Google 評論：督導可以標記處理狀況', r);
+  r = c9('review.set', { store: '台北信義店', id: 'R1', status: '已處理', note: '' }, tj); ok(r.ok && r.data.reviews.open === 1 && e9.gas.Store.rows('reviewlog', true).length === 1, 'Google 評論：再改一次是更新同一筆', r);
+  r = c9('home', {}, tj); ok(!r.data.cards.find(c => c.store === '台北信義店').reasons.some(x => /新負評/.test(x[1])), 'Google 評論：處理後卡片就不再提醒');
+  ok(!c9('review.set', { store: '台北信義店', id: 'R1', status: '亂填' }, tj).ok && !c9('review.set', { store: '台北信義店', id: 'NOPE', status: '已處理' }, tj).ok && !c9('review.set', { store: '台北信義店', id: 'R2', status: '已處理' }, tg).ok, 'Google 評論：亂填狀態、不存在的評論、部門窗口都會被擋');
+  e9.gas.syncReviews_(); r = c9('store', { store: '台北信義店' }, tj); ok(r.data.reviews.neg[0].status === '已處理', 'Google 評論：重新同步後處理狀況還在');
+  const e10 = seed(load({ props: { REVIEW_JSON_URL: 'off' } }), { sample: false });
+  ok(e10.gas.syncReviews_() === null, 'Google 評論：可以用 off 關掉');
+}
+
 // --- 去別人的店巡訪 ---
 {
   const e5 = seed(load({ props: { PHOTO_FOLDER_ID: 'PHOTOS' } }));

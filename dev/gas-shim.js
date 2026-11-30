@@ -63,12 +63,12 @@ function load(opts) {
       getFileById(id) { const b = files[id]; if (!b) throw new Error('no file'); return { getBlob: () => ({ getContentType: () => b.type, getBytes: () => b.bytes }) }; }
     },
     MailApp: { sendEmail(to, subject, body) { mails.push({ to, subject, body }); } },
-    UrlFetchApp: { fetch(url, opt) { fetches.push({ url, body: JSON.parse(opt.payload), auth: opt.headers.Authorization }); return { getResponseCode: () => 200 }; } },
+    UrlFetchApp: { fetch(url, opt) { if (!opt || !opt.payload) { const b = (opts.web || {})[url]; return { getResponseCode: () => (b ? 200 : 404), getContentText: () => (typeof b === 'string' ? b : JSON.stringify(b || {})) }; } fetches.push({ url, body: JSON.parse(opt.payload), auth: opt.headers.Authorization }); return { getResponseCode: () => 200 }; } },
     ScriptApp: { getService: () => ({ getUrl: () => opts.url || 'https://script.google.com/macros/s/DEV/exec' }) }
   };
   const dir = path.join(__dirname, '..', 'backend');
   const src = fs.readdirSync(dir).filter(f => f.endsWith('.gs')).sort().map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n;\n') +
-    '\n;globalThis.__gas = { doPost, doGet, setup, issuePasswords, importStores, resetPassword, setAllPasswords, setAllPasswordsKeep, checkFormats, repairText, isHiddenStore_, importSchedule_, Store, hashPw_, computeMetrics_, warmCache, scanPostFolders_, syncQsc_, seedCalendar };';
+    '\n;globalThis.__gas = { doPost, doGet, setup, issuePasswords, importStores, resetPassword, setAllPasswords, setAllPasswordsKeep, checkFormats, repairText, isHiddenStore_, importSchedule_, syncReviews_, checkReviews, Store, hashPw_, computeMetrics_, warmCache, scanPostFolders_, syncQsc_, seedCalendar };';
   vm.createContext(sandbox);
   vm.runInContext(src, sandbox, { filename: 'backend.gs' });
   return { gas: sandbox.__gas, books, props, cache, files, mails, folders, fetches };
