@@ -68,8 +68,9 @@ function storeCard_(s, c, todayPlaces) {
   const reasons = []; let score = 0;
   if (m && m.rel !== null && m.rel <= -10) { reasons.push(['bad', '落後區域 ' + Math.abs(Math.round(m.rel)) + '%']); score += 3; }
   if (m && m.down2) { reasons.push(['bad', '連兩週下滑']); score += 3; }
-  if (late) { reasons.push(['bad', '逾期 ' + late]); score += 2 * late; }
-  if (open.length - late > 0) { reasons.push(['warn', '待辦 ' + (open.length - late)]); score += open.length - late; }
+  // 卡片上的「待辦」是這間店全部未結案的件數（跟門市頁的「待辦（N）」同一個數字），「逾期」是其中已經超過期限的
+  if (open.length) { reasons.push(['warn', '待辦 ' + open.length]); score += open.length - late; }
+  if (late) { reasons.push(['bad', '其中逾期 ' + late]); score += 2 * late; }
   if (days === null) { reasons.push(['warn', '尚無關心紀錄']); score += 2; }
   else if (days >= 7) { reasons.push(['warn', days + ' 天未關心']); score += days >= 14 ? 3 : 2; }
   const bare = s.store.replace(/店$/, '');
