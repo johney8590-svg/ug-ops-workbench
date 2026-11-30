@@ -5,7 +5,7 @@
  * 個資最小化：評論者名稱不讀進工作台。
  * 指令碼屬性 REVIEW_JSON_URL：不設就用預設網址；設成 off 可整個關掉。
  */
-const REVIEW_URL = 'https://johney8590-svg.github.io/ug-review-monitor/data/dashboard.json';
+const REVIEW_URL = 'https://raw.githubusercontent.com/johney8590-svg/ug-review-monitor/main/docs/data/dashboard.json';
 const REVIEW_STATUS = ['待處理', '處理中', '已處理'];
 const REVIEW_DAYS = 30, REVIEW_NEW = 7, REVIEW_PARTS = 4;
 

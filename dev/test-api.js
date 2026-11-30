@@ -436,7 +436,7 @@ ok(r.data.kpi.jSent === 1 && r.data.kpi.jUnread === 0, '晨報週誌統計', r.d
 
 // --- Google 評論（評論監測的資料） ---
 {
-  const U = 'https://johney8590-svg.github.io/ug-review-monitor/data/dashboard.json';
+  const U = 'https://raw.githubusercontent.com/johney8590-svg/ug-review-monitor/main/docs/data/dashboard.json';
   const sec = d => Date.parse(d + 'T04:00:00Z') / 1000, { TODAY } = require('./seed'), add = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
   const web = {}; web[U] = { stores: [{ name: 'UG台北信義店', rating: 4.1, reviews: 909 }, { name: 'UG台北南京店', rating: 4.6, reviews: 120 }, { name: 'UG不存在店', rating: 3, reviews: 5 }, { name: 'UG中山大直店', rating: 4, reviews: 9 }],
     gReviews: [{ store: 'UG台北信義店', stars: 1, ts: sec(add(TODAY, -2)), id: 'R1', author: '王小明', text: '等很久 態度不佳' }, { store: 'UG台北信義店', stars: 2, ts: sec(add(TODAY, -20)), id: 'R2', author: '陳小美', text: '飲料太甜' },
