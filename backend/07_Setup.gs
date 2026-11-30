@@ -179,6 +179,37 @@ function checkSetup() {
 }
 
 /** 檢查三套既有系統的後台長什麼樣子：只印分頁名稱、表頭與各狀態的筆數，不印內容。 */
+/**
+ * 檢查／修復資料表裡「不是純文字」的格子（被 Sheets 自動變成日期、時間或數字的）。
+ * checkFormats 只看不改；repairText 會把它們改回文字並把整張表設回純文字格式。兩個都可以重複執行。
+ */
+function checkFormats() { return scanFormats_(false); }
+function repairText() { return scanFormats_(true); }
+function scanFormats_(fix) {
+  const ss = Store.ss();
+  let total = 0;
+  withLock_(function () {
+    Object.keys(TABS).forEach(function (tab) {
+      const sh = ss.getSheetByName(tab);
+      if (!sh || sh.getLastRow() < 2) return;
+      const rng = sh.getRange(1, 1, sh.getLastRow(), sh.getLastColumn()), vals = rng.getValues(), h = vals[0].map(String), bad = {};
+      let n = 0;
+      const out = vals.map(function (r, i) {
+        return r.map(function (v, c) {
+          if (i > 0 && typeof v !== 'string') { n++; if (!bad[h[c]]) bad[h[c]] = (Object.prototype.toString.call(v) === '[object Date]' ? '日期/時間' : typeof v) + '→' + Store.norm(v, h[c]); }
+          const s = i === 0 ? String(v) : String(Store.norm(v, h[c]));
+          return /^[=+\-@]/.test(s) ? "'" + s : s;
+        });
+      });
+      total += n;
+      if (n) console.log(tab + '：' + n + ' 格不是純文字。' + Object.keys(bad).map(function (k) { return k + '（' + bad[k] + '）'; }).join('、'));
+      if (fix && n) { sh.getRange(1, 1, sh.getMaxRows(), sh.getMaxColumns()).setNumberFormat('@'); rng.setValues(out); }
+    });
+  });
+  if (fix) Store.reset();
+  console.log(total ? (fix ? '已修復 ' : '共有 ') + total + ' 格' + (fix ? '' : '。要修復請執行 repairText。') : '全部都是純文字，沒有問題。');
+  return total;
+}
 function checkSources() {
   if (prop_('COMPLAINT_SHEET_ID')) {
     try {

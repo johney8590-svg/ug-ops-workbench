@@ -348,6 +348,21 @@ ok(r.data.kpi.jSent === 1 && r.data.kpi.jUnread === 0, '晨報週誌統計', r.d
   r = call('events.add', { type: '巡店', start: '2026-12-08', places: ['不存在的店'] }, jill); ok(!r.ok, '行程：全部不認得的店會被擋');
 }
 
+// --- 試算表把文字自動變成日期／時間 ---
+{
+  const e2 = seed(load(), { sample: false });
+  const N = e2.gas.Store.norm;
+  const tw = (y, m, d, hh, mm, ss) => new Date(Date.UTC(y, m, d, (hh || 0) - 8, mm || 0, ss || 0));   // 台北時間
+  ok(N(tw(2026, 10, 30), 'date') === '2026-11-30' && N(tw(2026, 10, 27, 16, 7, 5), 'createdAt') === '2026-11-27 16:07:05' && /^\d\d:\d\d$/.test(N(new Date(Date.UTC(1899, 11, 30, 1, 6)), 'time')), '格式：日期／時間格讀回原本的文字寫法', [N(tw(2026, 10, 30), 'date'), N(new Date(Date.UTC(1899, 11, 30, 1, 6)), 'time')]);
+  ok(N(0.3833333333, 'time') === '09:12' && N(46356, 'date') === '2026-11-30' && N(85, 'score') === '85' && N(true, 'active') === 'Y', '格式：被改成數字的日期／時間也認得', [N(0.3833333333, 'time'), N(46356, 'date')]);
+  const vs = e2.books.DATA._sheets.visits;
+  vs._rows.push(['V-bad', tw(2026, 10, 30), 0.3833333333, 'jill', '台北信義店', '遠端']);
+  e2.gas.Store.reset();
+  const row = e2.gas.Store.rows('visits').find(v => v.id === 'V-bad');
+  ok(row && row.date === '2026-11-30' && row.time === '09:12', '格式：壞掉的列讀出來是正常的', row);
+  ok(e2.gas.checkFormats() >= 2 && e2.gas.repairText() >= 2 && e2.gas.checkFormats() === 0 && vs._rows[vs._rows.length - 1][2] === '09:12', '格式：修復後整張表回到純文字');
+}
+
 // --- 自訂待辦 ---
 {
   const e3 = seed(load(), { sample: false });

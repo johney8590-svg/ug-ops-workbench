@@ -20,9 +20,32 @@ const Store = (function () {
     if (!sh) fail_('資料表缺少分頁「' + tab + '」，請先執行 setup()', 'config');
     return sh;
   }
-  function norm(v) {
-    if (v instanceof Date) return Utilities.formatDate(v, TZ, 'yyyy-MM-dd');
+  /**
+   * 資料表的儲存格應該全部是純文字。萬一有格子不是（例如有人在試算表上貼資料、清過格式，Sheets 會把「09:12」自動變成時間），
+   * 這裡把它轉回我們存的文字寫法，畫面才不會出現 1899-12-30 這種東西。
+   */
+  function norm(v, col) {
+    if (Object.prototype.toString.call(v) === '[object Date]') {
+      const z = sheetTz_();                                                                          // 用試算表自己的時區換算才會準（1899 年的時區偏移跟現在不同）
+      if (Utilities.formatDate(v, z, 'yyyy') < '1901') return Utilities.formatDate(v, z, 'HH:mm');   // 只有時間的格子，Sheets 會掛在 1899-12-30
+      const hms = Utilities.formatDate(v, z, 'HH:mm:ss');
+      return Utilities.formatDate(v, z, 'yyyy-MM-dd') + (hms === '00:00:00' ? '' : ' ' + hms);
+    }
+    if (typeof v === 'number') return serial_(v, col);
+    if (typeof v === 'boolean') return v ? 'Y' : '';
     return v === null || v === undefined ? '' : v;
+  }
+  let tz_ = '';
+  function sheetTz_() { if (!tz_) { try { tz_ = ss().getSpreadsheetTimeZone() || TZ; } catch (e) { tz_ = TZ; } } return tz_; }
+  const DATE_COLS = { date: 1, start: 1, end: 1, due: 1, week: 1 }, TIME_COLS = { time: 1 },
+    STAMP_COLS = { createdAt: 1, updatedAt: 1, at: 1, doneAt: 1, closedAt: 1, sentAt: 1, readAt: 1, approvedAt: 1, expires: 1, fileUpdated: 1 };
+  /** 數字格：如果這一欄本來該是日期／時間，把 Sheets 的序號換回文字；其他欄位就轉成字串。 */
+  function serial_(v, col) {
+    const iso = function (n) { return new Date(Date.UTC(1899, 11, 30) + Math.round(n * 86400) * 1000).toISOString(); };
+    if (col && TIME_COLS[col] && v >= 0 && v < 1) return iso(v).slice(11, 16);
+    if (col && DATE_COLS[col] && v > 40000 && v < 70000) return iso(Math.floor(v)).slice(0, 10);
+    if (col && STAMP_COLS[col] && v > 40000 && v < 70000) { const s = iso(v); return s.slice(0, 10) + (v % 1 ? ' ' + s.slice(11, 19) : ''); }
+    return String(v);
   }
   function ser(v) {
     if (v === undefined || v === null) return '';
@@ -85,7 +108,7 @@ const Store = (function () {
       for (let i = 1; i < vals.length; i++) {
         if (vals[i].join('') === '') continue;
         const o = { _row: i + 1, __k: String(norm(vals[i][0])) };
-        for (let c = 0; c < h.length; c++) o[h[c]] = norm(vals[i][c]);
+        for (let c = 0; c < h.length; c++) o[h[c]] = norm(vals[i][c], h[c]);
         out.push(o);
       }
       const json = JSON.stringify(out);
@@ -107,16 +130,18 @@ const Store = (function () {
     if (k && k[row] !== undefined && String(norm(actual)) !== k[row]) { invalidate(tab); fail_('資料剛被更新，請再操作一次', 'retry'); }
   }
   function append(tab, obj) {
-    const sh = sheet(tab);
-    sh.appendRow(head(sh).map(function (k) { return ser(obj[k]); }));
+    const sh = sheet(tab), vals = head(sh).map(function (k) { return ser(obj[k]); }), r = sh.getLastRow() + 1;
+    if (r > sh.getMaxRows()) sh.insertRowsAfter(sh.getMaxRows(), 200);
+    sh.getRange(r, 1, 1, vals.length).setNumberFormat('@').setValues([vals]);      // 先設成純文字再寫，Sheets 才不會自動把「09:12」變成時間、把日期變成日期格
     invalidate(tab);
   }
   function update(tab, row, patch) {
     const sh = sheet(tab);
     const h = head(sh);
     const rng = sh.getRange(row, 1, 1, h.length);
-    const cur = rng.getValues()[0].map(norm);
+    const cur = rng.getValues()[0].map(function (v, i) { return norm(v, h[i]); });
     guard(tab, row, cur[0]);
+    rng.setNumberFormat('@');
     h.forEach(function (k, i) { if (Object.prototype.hasOwnProperty.call(patch, k)) cur[i] = ser(patch[k]); });
     rng.setValues([cur]);
     invalidate(tab);
@@ -124,7 +149,7 @@ const Store = (function () {
   function remove(tab, row) { const sh = sheet(tab); guard(tab, row, sh.getRange(row, 1, 1, 1).getValues()[0][0]); sh.deleteRow(row); invalidate(tab); }
   function reset() { Object.keys(TABS).forEach(invalidate); book = null; pre = null; }
 
-  return { rows: rows, append: append, update: update, remove: remove, ss: ss, reset: reset, refresh: refresh };
+  return { norm: norm, rows: rows, append: append, update: update, remove: remove, ss: ss, reset: reset, refresh: refresh };
 })();
 
 /** 寫入類操作一律包在鎖裡，避免兩個人同時寫入互相覆蓋。 */
