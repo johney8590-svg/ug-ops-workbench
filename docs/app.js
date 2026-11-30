@@ -500,10 +500,11 @@
   function eventForm(e, day) {
     var isNew = !e, dir = S.me.role === 'director';
     e = e || { type: '巡店', place: '', start: day || (S.today > S.sched.from ? S.today : S.sched.from), end: '' };
+    if (isNew) e.end = e.start;
     var stores = S.home ? S.home.cards.map(function (c) { return c.store; }) : [];
     var h = '<label class="f">類型<select id="ev-type">' + S.data.types.map(function (t) { return '<option' + (t === e.type ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
       '<label class="f">地點或說明<input type="text" id="ev-place" maxlength="100" list="ev-stores" value="' + esc(e.place) + '" placeholder="例：台北信義店"></label><datalist id="ev-stores">' + stores.map(function (s) { return '<option value="' + esc(s) + '">'; }).join('') + '</datalist>' +
-      '<div class="row"><label class="f grow">開始<input type="date" id="ev-start" value="' + esc(e.start) + '"></label><label class="f grow">結束（單日免填）<input type="date" id="ev-end" value="' + esc(e.end && e.end !== e.start ? e.end : '') + '"></label></div>';
+      '<div class="row"><label class="f grow">開始<input type="date" id="ev-start" value="' + esc(e.start) + '"></label><label class="f grow">結束<input type="date" id="ev-end" value="' + esc(e.end || e.start) + '"></label></div>';
     if (isNew) {
       var all = S.data.stores || [], mine = all.filter(function (x) { return x.mine; }), others = all.filter(function (x) { return !x.mine; });
       var box = function (x) { return '<label data-q="' + esc(x.store + ' ' + x.sup) + '"><input type="checkbox" name="ev-store" value="' + esc(x.store) + '">' + esc(x.store) + '</label>'; };
@@ -835,6 +836,7 @@
   });
   document.addEventListener('change', function (ev) {
     if (ev.target.id === 'ev-type') evMode();
+    if (ev.target.id === 'ev-start') { var en = topBody() && topBody().querySelector('#ev-end'); if (en) en.value = ev.target.value; }   // 選了開始日，結束日先跟著一樣（多天的再自己改）
     var t = ev.target;
     if (t.id === 'shot') onShot(t.files[0]);
     if (t.id === 'as-sel') { S.as = t.value; loadHome(); }
