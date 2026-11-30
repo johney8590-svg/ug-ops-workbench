@@ -69,7 +69,7 @@ function computeMetrics_(today) {
   let latest = '';
   for (let i = 1; i < vals.length; i++) {
     const s = String(vals[i][iS]).trim(), d = normDate_(vals[i][iD], iY >= 0 ? vals[i][iY] : '');
-    if (!s || !d) continue;
+    if (!s || !d || isHiddenStore_(s)) continue;      // 已排除的門市不算進區域平均
     const r = Number(String(vals[i][iR]).replace(/,/g, '')) || 0;
     (rev[s] = rev[s] || {})[d] = (rev[s][d] || 0) + r;
     if (iZ >= 0) dashZone[s] = String(vals[i][iZ]).trim();

@@ -87,6 +87,17 @@ function normStore_(s) { return String(s == null ? '' : s).replace(/\s+/g, '').r
  * 督導異動只要改主檔，這裡 10 分鐘內就會跟上；讀不到時退回本表的 stores 分頁。
  */
 let storesMemo_ = null;
+/**
+ * 不要出現在工作台的門市（主檔是跟其他系統共用的，所以不去動主檔，在這裡排除）。
+ * 營運經理 2026-11-30：大直店不用出現。要追加可在指令碼屬性 STORE_HIDE 用逗號列出店名。
+ */
+const STORE_HIDE = ['大直'];
+let hideMemo_ = null;
+function isHiddenStore_(name) {
+  if (!hideMemo_) hideMemo_ = STORE_HIDE.concat(String(prop_('STORE_HIDE') || '').split(/[,，、]/)).map(normStore_).filter(function (x) { return x.length >= 2; });
+  const k = normStore_(name);
+  return !!k && hideMemo_.some(function (h) { return k === h || k.slice(-h.length) === h; });
+}
 function activeStores_() {
   if (storesMemo_) return storesMemo_;
   let list = null;
@@ -101,7 +112,7 @@ function activeStores_() {
   }
   if (!list) list = Store.rows('stores').filter(function (s) { return yes_(s.active); })
     .map(function (s) { return { store: s.store, zone: s.zone, supervisor: s.supervisor, supName: '', type: s.type, active: 'Y' }; });
-  storesMemo_ = list;
+  storesMemo_ = list = list.filter(function (s) { return !isHiddenStore_(s.store); });
   return list;
 }
 /** 主檔督導欄（例如「劉靜蓮 Jill」）對到工作台帳號：people 分頁的 name 或 account 出現在該欄文字裡就算。 */

@@ -363,6 +363,19 @@ ok(r.data.kpi.jSent === 1 && r.data.kpi.jUnread === 0, '晨報週誌統計', r.d
   ok(e2.gas.checkFormats() >= 2 && e2.gas.repairText() >= 2 && e2.gas.checkFormats() === 0 && vs._rows[vs._rows.length - 1][2] === '09:12', '格式：修復後整張表回到純文字');
 }
 
+// --- 不出現在系統的門市 ---
+{
+  const e1 = seed(load({ props: { STORE_HIDE: '板橋府中' } }));
+  const c1 = (action, data, token) => JSON.parse(e1.gas.doPost({ postData: { contents: JSON.stringify({ action, data, token }) } }).content);
+  const t1 = a => c1('login', { account: a, password: 'ugdemo1234' }).data.token, tr = t1('robert'), ty = t1('joyce');
+  ok(e1.gas.isHiddenStore_('大直店') && e1.gas.isHiddenStore_('台北大直') && e1.gas.isHiddenStore_('板橋府中店') && !e1.gas.isHiddenStore_('台北信義店') && !e1.gas.isHiddenStore_('直'), '排除門市：大直與屬性指定的店會被排除，其他不受影響');
+  r = c1('home', {}, ty); ok(r.ok && !r.data.cards.some(x => x.store === '板橋府中店'), '排除門市：不在督導的門市清單');
+  r = c1('store', { store: '板橋府中店' }, tr); ok(!r.ok, '排除門市：門市頁打不開');
+  r = c1('todo.list', {}, tr); ok(r.ok && !r.data.todos.some(t => t.store === '板橋府中店'), '排除門市：它的待辦不顯示', r.ok ? r.data.todos.map(t => t.store) : r);
+  r = c1('brief', {}, tr); ok(r.ok && JSON.stringify(r.data).indexOf('板橋府中') < 0, '排除門市：晨報裡完全沒有它');
+  r = c1('events.list', {}, tr); ok(r.ok && !r.data.stores.some(x => x.store === '板橋府中店'), '排除門市：排行程時選不到');
+}
+
 // --- 自訂待辦 ---
 {
   const e3 = seed(load(), { sample: false });

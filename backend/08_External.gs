@@ -172,6 +172,7 @@ function externalTodos_() {
   if (!list) { list = readExternal_(); putExternal_(list); }
   const res = storeResolver_();
   list.forEach(function (t) { const m = res(t.store); if (m) t.store = m; });
+  list = list.filter(function (t) { return !isHiddenStore_(t.store); });      // 已排除的門市，連它的案件也不顯示
   extMemo_ = list;
   return list;
 }
@@ -180,7 +181,7 @@ function putExternal_(list) {
   if (json.length < 95000) { try { CacheService.getScriptCache().put('ext:todos', json, 2700); } catch (e) { /* 忽略 */ } }
 }
 /** 工作台自己的待辦＋既有系統的未結案案件。 */
-function allTodos_() { return Store.rows('todos').concat(externalTodos_()); }
+function allTodos_() { return Store.rows('todos').filter(function (t) { return !isHiddenStore_(t.store); }).concat(externalTodos_()); }
 
 /**
  * 督導在工作台回報的修繕／物料異常，直接寫進原系統的後台（指令碼屬性 WRITEBACK=on 才會啟用）。
