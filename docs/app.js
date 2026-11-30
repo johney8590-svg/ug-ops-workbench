@@ -499,7 +499,7 @@
   }
   function eventForm(e, day) {
     var isNew = !e, dir = S.me.role === 'director';
-    e = e || { type: S.me.role === 'supervisor' ? '巡店' : '外出', place: '', start: day || (S.today > S.sched.from ? S.today : S.sched.from), end: '' };
+    e = e || { type: '巡店', place: '', start: day || (S.today > S.sched.from ? S.today : S.sched.from), end: '' };
     var stores = S.home ? S.home.cards.map(function (c) { return c.store; }) : [];
     var h = '<label class="f">類型<select id="ev-type">' + S.data.types.map(function (t) { return '<option' + (t === e.type ? ' selected' : '') + '>' + esc(t) + '</option>'; }).join('') + '</select></label>' +
       '<label class="f">地點或說明<input type="text" id="ev-place" maxlength="100" list="ev-stores" value="' + esc(e.place) + '" placeholder="例：台北信義店"></label><datalist id="ev-stores">' + stores.map(function (s) { return '<option value="' + esc(s) + '">'; }).join('') + '</datalist>' +
