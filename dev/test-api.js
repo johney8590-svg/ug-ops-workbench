@@ -438,16 +438,17 @@ ok(r.data.kpi.jSent === 1 && r.data.kpi.jUnread === 0, '晨報週誌統計', r.d
 {
   const U = 'https://raw.githubusercontent.com/johney8590-svg/ug-review-monitor/main/docs/data/dashboard.json';
   const sec = d => Date.parse(d + 'T04:00:00Z') / 1000, { TODAY } = require('./seed'), add = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10);
-  const web = {}; web[U] = { stores: [{ name: 'UG台北信義店', rating: 4.1, reviews: 909 }, { name: 'UG台北南京店', rating: 4.6, reviews: 120 }, { name: 'UG不存在店', rating: 3, reviews: 5 }, { name: 'UG中山大直店', rating: 4, reviews: 9 }],
+  const web = {}; web[U] = { stores: [{ name: 'UG台北信義店', rating: 4.1, reviews: 909 }, { name: 'UG台北南京店', rating: 4.6, reviews: 120 }, { name: 'UG台北公館店', rating: 4.4, reviews: 50 }, { name: 'UG不存在店', rating: 3, reviews: 5 }, { name: 'UG中山大直店', rating: 4, reviews: 9 }],
     gReviews: [{ store: 'UG台北信義店', stars: 1, ts: sec(add(TODAY, -2)), id: 'R1', author: '王小明', text: '等很久 態度不佳' }, { store: 'UG台北信義店', stars: 2, ts: sec(add(TODAY, -20)), id: 'R2', author: '陳小美', text: '飲料太甜' },
       { store: 'UG台北信義店', stars: 1, ts: sec(add(TODAY, -60)), id: 'R3', author: 'x', text: '很久以前' }, { store: 'UG台北信義店', stars: 5, ts: sec(add(TODAY, -1)), id: 'R4', author: 'y', text: '好喝' },
-      { store: 'UG台北南京店', stars: 3, ts: sec(add(TODAY, -1)), id: 'R5', author: 'z', text: '普通' }] };
+      { store: 'UG台北南京店', stars: 3, ts: sec(add(TODAY, -1)), id: 'R5', author: 'z', text: '普通' },
+      { store: 'UG台北公館店', stars: 1, ts: sec(add(TODAY, -1)), id: null, author: '林小華', text: '沒有編號的負評' }, { store: 'UG台北公館店', stars: 1, ts: sec(add(TODAY, -1)), id: null, author: '林小華', text: '沒有編號的負評' }] };
   const e9 = seed(load({ web }), { sample: false });
   const c9 = (action, data, token) => JSON.parse(e9.gas.doPost({ postData: { contents: JSON.stringify({ action, data, token }) } }).content);
   e9.gas.Store.append('ratings', { date: add(TODAY, -6), data: JSON.stringify({ '台北信義店': [4.3, 900] }) });
   e9.gas.Store.append('ratings', { date: add(TODAY, -60), data: '{}' });
   const s1 = e9.gas.syncReviews_();
-  ok(s1.stores === 2 && s1.neg === 2 && s1.miss.length === 1 && s1.miss[0] === 'UG不存在店' && s1.base === add(TODAY, -6), 'Google 評論：同步後對到門市、隱藏門市不算對不到', s1);
+  ok(s1.stores === 3 && s1.neg === 3 && s1.miss.length === 1 && s1.miss[0] === 'UG不存在店' && s1.base === add(TODAY, -6), 'Google 評論：同步後對到門市、隱藏門市不算對不到', s1);
   ok(e9.gas.Store.rows('ratings', true).length === 2 && !e9.gas.Store.rows('ratings', true).some(x => x.date === add(TODAY, -60)), 'Google 評論：每天記一筆星等，太舊的會清掉');
   e9.gas.syncReviews_(); ok(e9.gas.Store.rows('ratings', true).filter(x => x.date === TODAY).length === 1, 'Google 評論：同一天重跑不會重複記');
   const tj = c9('login', { account: 'jill', password: 'ugdemo1234' }).data.token, tg = c9('login', { account: 'gongwu', password: 'ugdemo1234' }).data.token;
@@ -465,6 +466,9 @@ ok(r.data.kpi.jSent === 1 && r.data.kpi.jUnread === 0, '晨報週誌統計', r.d
   r = c9('home', {}, tj); ok(!r.data.cards.find(c => c.store === '台北信義店').reasons.some(x => /新負評/.test(x[1])), 'Google 評論：處理後卡片就不再提醒');
   ok(!c9('review.set', { store: '台北信義店', id: 'R1', status: '亂填' }, tj).ok && !c9('review.set', { store: '台北信義店', id: 'NOPE', status: '已處理' }, tj).ok && !c9('review.set', { store: '台北信義店', id: 'R2', status: '已處理' }, tg).ok, 'Google 評論：亂填狀態、不存在的評論、部門窗口都會被擋');
   e9.gas.syncReviews_(); r = c9('store', { store: '台北信義店' }, tj); ok(r.data.reviews.neg[0].status === '已處理', 'Google 評論：重新同步後處理狀況還在');
+  r = c9('store', { store: '台北公館店' }, tj); const nid = r.ok && r.data.reviews.neg[0] && r.data.reviews.neg[0].id;
+  ok(r.ok && r.data.reviews.neg.length === 1 && /^h-[0-9a-f]{32}$/.test(nid) && !/林小華/.test(JSON.stringify(r)), 'Google 評論：沒有編號的負評也會列出（重複的只列一次）', r.ok ? r.data.reviews.neg : r);
+  ok(c9('review.set', { store: '台北公館店', id: nid, status: '已處理' }, tj).ok && (e9.gas.syncReviews_(), c9('store', { store: '台北公館店' }, tj).data.reviews.neg[0].status === '已處理'), 'Google 評論：沒有編號的負評，處理狀況重新同步後還在');
   const e10 = seed(load({ props: { REVIEW_JSON_URL: 'off' } }), { sample: false });
   ok(e10.gas.syncReviews_() === null, 'Google 評論：可以用 off 關掉');
 }

@@ -32,12 +32,15 @@ function syncReviews_() {
   });
   (d.gReviews || []).forEach(function (r) {
     const stars = Number(r.stars), ts = Number(r.ts);
-    if (!(stars >= 1 && stars <= 2) || !ts || !r.id) return;
+    if (!(stars >= 1 && stars <= 2) || !ts) return;
     const s = stores[nameOf(r.store)];
     if (!s) return;
     const date = Utilities.formatDate(new Date(ts * 1000), TZ, 'yyyy-MM-dd');
     if (date < from) return;
-    s.neg.push({ id: String(r.id).slice(0, 120), stars: stars, date: date, fresh: date >= fresh, text: String(r.text || '').replace(/\s+/g, ' ').trim().slice(0, 300) });
+    // 監測那邊有時抓不到評論編號（id 是空的）：改用「門市＋星數＋評論者＋內容」算出固定的代號，處理狀況才記得住。評論者名稱只拿來算代號，不存。
+    const id = r.id ? String(r.id).slice(0, 120) : 'h-' + sha_([r.store, stars, r.author || '', r.text || ''].join('|')).slice(0, 32);
+    if (s.neg.some(function (n) { return n.id === id; })) return;
+    s.neg.push({ id: id, stars: stars, date: date, fresh: date >= fresh, text: String(r.text || '').replace(/\s+/g, ' ').trim().slice(0, 300) });
   });
   Object.keys(stores).forEach(function (k) { stores[k].neg.sort(function (a, b) { return b.date.localeCompare(a.date); }); stores[k].neg = stores[k].neg.slice(0, 20); });
 
