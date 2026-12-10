@@ -442,6 +442,32 @@
   function schedHead() {
     return seg('smode', [['week', '週'], ['month', '月']], S.sched.mode) + seg('scope', [['mine', '我的行程'], ['all', S.me.role === 'director' ? '全部同仁' : '同組同仁']], S.sched.scope);
   }
+  /** 「我的行程」用：把這段期間的門市活動列在最上面（同仁行程表是表格最上面那一列）。 */
+  function promoStrip(d, from, to) {
+    var list = (d.promos || []).filter(function (p) { return p.start <= to && p.end >= from; });
+    return '<div class="card pm-strip"><div class="row"><b>門市活動</b><button class="btn sm right" data-act="pm-new" data-day="' + (S.today >= from && S.today <= to ? S.today : from) + '">＋ 新增</button></div>' +
+      (list.length ? list.map(function (p) {
+        return '<button class="ev pm" data-act="pm-edit" data-id="' + esc(p.id) + '"><span class="num">' + esc(md(p.start)) + (p.end !== p.start ? '–' + esc(md(p.end)) : '') + '</span>　' + esc(p.title) + (p.scope ? '<span class="muted">・' + esc(p.scope) + '</span>' : '') + '</button>';
+      }).join('') : '<div class="small muted">這段期間沒有門市活動</div>') + '</div>';
+  }
+  function promoForm(p, day) {
+    var isNew = !p; p = p || { title: '', start: day || S.today, end: day || S.today, scope: '', note: '' };
+    var h = '<label class="f">活動名稱<input type="text" id="pm-title" maxlength="60" value="' + esc(p.title) + '" placeholder="例：造型磁鐵會員回饋"></label>' +
+      '<div class="row"><label class="f grow">開始<input type="date" id="pm-start" value="' + esc(p.start) + '"></label><label class="f grow">結束<input type="date" id="pm-end" value="' + esc(p.end) + '"></label></div>' +
+      '<label class="f">適用門市（不填＝全門市）<input type="text" id="pm-scope" maxlength="100" value="' + esc(p.scope) + '" placeholder="例：高雄區、直營店"></label>' +
+      '<label class="f">備註<textarea id="pm-note" maxlength="300" rows="3">' + esc(p.note) + '</textarea></label>' +
+      (isNew ? '' : '<div class="small muted">最後修改：' + esc(p.by || '') + (p.at ? '・' + esc(md(p.at)) : '') + '</div>') +
+      '<div class="small muted">門市活動每個人都看得到，也都可以修改。</div>' +
+      (isNew ? '<div class="btns"><button class="btn primary block" data-act="pm-add">新增</button></div>'
+        : '<div class="btns"><button class="btn primary grow" data-act="pm-save" data-id="' + esc(p.id) + '">儲存</button><button class="btn danger" data-act="pm-del" data-id="' + esc(p.id) + '">刪除</button></div>');
+    openSheet(isNew ? '新增門市活動' : '修改門市活動', h);
+  }
+  function promoFields() {
+    var b = topBody(), f = { title: b.querySelector('#pm-title').value.trim(), start: b.querySelector('#pm-start').value, end: b.querySelector('#pm-end').value, scope: b.querySelector('#pm-scope').value.trim(), note: b.querySelector('#pm-note').value.trim() };
+    if (!f.title) { toast('請填寫活動名稱'); return null; } if (!f.start) { toast('請選擇日期'); return null; }
+    if (f.end && f.end < f.start) { toast('結束日不能早於開始日'); return null; }
+    return f;
+  }
   function schedFoot() { return '<div class="btns"><button class="btn primary grow" data-act="ev-new">＋ 新增行程</button><button class="btn grow" data-act="cal">加到手機行事曆</button></div>'; }
   function monthAdd(ym, n) { var y = +ym.slice(0, 4), m = +ym.slice(5, 7) - 1 + n; y += Math.floor(m / 12); m = ((m % 12) + 12) % 12; return y + '-' + ('0' + (m + 1)).slice(-2); }
   /** 看同仁行程：一個人一列，日期一欄，格子裡依序列出要去的門市。 */
@@ -453,6 +479,12 @@
       var m = d.days.filter(function (k) { return k.date === day; })[0];
       return '<th class="' + (isOff(day) ? 'off ' : '') + (day === S.today ? 'today' : '') + '"><span class="num">' + esc(md(day)) + '</span> ' + WD[dow(day)] + (m ? '<span class="pg-h">' + esc(m.name.split('・')[0].slice(0, 5)) + '</span>' : '') + '</th>';
     }).join('') + '</tr></thead><tbody>';
+    h += '<tr class="pg-pm"><th class="pg-n">門市活動</th>' + days.map(function (day) {
+      var list = (d.promos || []).filter(function (p) { return p.start <= day && p.end >= day; });
+      return '<td class="' + (isOff(day) ? 'off ' : '') + (day === S.today ? 'today' : '') + '">' + list.map(function (p) {
+        return '<button class="pg-e t-p" data-act="pm-edit" data-id="' + esc(p.id) + '" title="' + esc(p.title + (p.scope ? '・' + p.scope : '')) + '">' + esc(p.title) + '</button>';
+      }).join('') + '<button class="pg-add" data-act="pm-new" data-day="' + day + '" aria-label="在 ' + esc(md(day)) + ' 新增門市活動">＋</button></td>';
+    }).join('') + '</tr>';
     people.forEach(function (p) {
       var can = S.me.role === 'director' || p.account === S.me.account;
       h += '<tr><th class="pg-n">' + esc(p.name) + '</th>' + days.map(function (day) {
@@ -471,12 +503,12 @@
     var ym = S.sched.month, first = ym + '-01', last = addDays(monthAdd(ym, 1) + '-01', -1), from = monday(first), to = addDays(monday(last), 6);
     swr('events.list', { from: from, to: to }, function (d) {
       d.days = d.days || [];
-      S.data.people = d.people; S.data.stores = d.stores || []; S.data.types = d.types; S.data.events = d.events; S.data.days = d.days;
+      S.data.people = d.people; S.data.stores = d.stores || []; S.data.types = d.types; S.data.events = d.events; S.data.days = d.days; S.data.promos = d.promos || [];
       var evs = d.events.filter(function (e) { return S.sched.scope === 'all' || e.who === S.me.account; });
       var h = '<div class="row"><button class="btn sm" data-act="mo" data-n="-1" aria-label="上個月">←</button><b class="num">' + (+ym.slice(0, 4)) + ' 年 ' + (+ym.slice(5, 7)) + ' 月</b><button class="btn sm" data-act="mo" data-n="1" aria-label="下個月">→</button>' +
         (ym !== S.today.slice(0, 7) ? '<button class="btn sm" data-act="mo" data-n="0">回本月</button>' : '') + '</div>' + schedHead();
       if (S.sched.scope === 'all') { view().innerHTML = h + peopleGrid(d, first, last) + schedFoot(); var td = view().querySelector('.pg th.today'); if (td && td.scrollIntoView) td.scrollIntoView({ block: 'nearest', inline: 'center' }); return; }
-      h +=
+      h += promoStrip(d, first, last) +
         '<div class="cal"><div class="cal-h">' + [1, 2, 3, 4, 5, 6, 0].map(function (w) { return '<span>' + WD[w] + '</span>'; }).join('') + '</div><div class="cal-g">';
       for (var day = from; day <= to; day = addDays(day, 1)) {
         var list = evs.filter(function (e) { return e.start <= day && e.end >= day; }), marks = d.days.filter(function (x) { return x.date === day; });
@@ -500,12 +532,12 @@
     if (S.sched.mode === 'month') return loadMonth();
     var from = S.sched.from, to = addDays(from, 6);
     swr('events.list', { from: from, to: to }, function (d) {
-      S.data.people = d.people; S.data.stores = d.stores || []; S.data.types = d.types; S.data.events = d.events; S.data.days = d.days || [];
+      S.data.people = d.people; S.data.stores = d.stores || []; S.data.types = d.types; S.data.events = d.events; S.data.days = d.days || []; S.data.promos = d.promos || [];
       var evs = d.events.filter(function (e) { return S.sched.scope === 'all' || e.who === S.me.account; });
       if (S.sched.scope === 'all') { view().innerHTML = '<div class="row"><button class="btn sm" data-act="wk" data-n="-7" aria-label="上一週">←</button><b class="num">' + esc(md(from)) + ' – ' + esc(md(to)) + '</b><button class="btn sm" data-act="wk" data-n="7" aria-label="下一週">→</button>' + (from !== monday(S.today) ? '<button class="btn sm" data-act="wk" data-n="0">回本週</button>' : '') + '</div>' + schedHead() + peopleGrid(d, from, to) + schedFoot(); return; }
       var h = '<div class="row"><button class="btn sm" data-act="wk" data-n="-7" aria-label="上一週">←</button><b class="num">' + esc(md(from)) + ' – ' + esc(md(to)) + '</b><button class="btn sm" data-act="wk" data-n="7" aria-label="下一週">→</button>' +
         (from !== monday(S.today) ? '<button class="btn sm" data-act="wk" data-n="0">回本週</button>' : '') + '</div>' +
-        schedHead() + '<div class="card">';
+        schedHead() + promoStrip(d, from, to) + '<div class="card">';
       for (var i = 0; i < 7; i++) {
         var day = addDays(from, i), list = evs.filter(function (e) { return e.start <= day && e.end >= day; });
         h += '<div class="day' + (day === S.today ? ' today' : '') + '"><div class="d num">' + esc(md(day)) + ' ' + WD[dow(day)] + '</div><div class="evs">' + dayMarks(S.data.days, day) +
@@ -813,6 +845,14 @@
     },
     'x-resolve-send': function (b) { busy(b, api('ext.resolve', { noteId: b.dataset.note, reply: topBody().querySelector('#xr-text').value.trim() })).then(function () { closeSheet(); toast('已回覆'); afterTodo(); }).catch(oops); },
     wk: function (b) { var n = +b.dataset.n; S.sched.from = n ? addDays(S.sched.from, n) : monday(S.today); loadSched(); },
+    'pm-new': function (b) { promoForm(null, b.dataset.day || ''); },
+    'pm-edit': function (b) { var p = (S.data.promos || []).filter(function (x) { return x.id === b.dataset.id; })[0]; if (p) promoForm(p); },
+    'pm-add': function (b) { var f = promoFields(); if (!f) return; busy(b, api('promo.add', f)).then(function () { closeSheet(); toast('已新增門市活動'); loadSched(); }).catch(oops); },
+    'pm-save': function (b) { var f = promoFields(); if (!f) return; f.id = b.dataset.id; busy(b, api('promo.update', f)).then(function () { closeSheet(); toast('已儲存'); loadSched(); }).catch(oops); },
+    'pm-del': function (b) {
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = '再按一次確認刪除'; return; }
+      busy(b, api('promo.delete', { id: b.dataset.id })).then(function () { closeSheet(); toast('已刪除'); loadSched(); }).catch(oops);
+    },
     'ev-new': function (b) { var day = b.dataset.day || ''; if (day) closeSheet(true); eventForm(null, day); },
     mo: function (b) { var n = +b.dataset.n; S.sched.month = n ? monthAdd(S.sched.month, n) : S.today.slice(0, 7); loadSched(); },
     'cal-day': function (b) { openDay(b.dataset.day); },
@@ -866,6 +906,7 @@
   });
   document.addEventListener('change', function (ev) {
     if (ev.target.id === 'ev-type') evMode();
+    if (ev.target.id === 'pm-start') { var pe = topBody() && topBody().querySelector('#pm-end'); if (pe && (!pe.value || pe.value < ev.target.value)) pe.value = ev.target.value; }
     if (ev.target.id === 'ev-start') { var en = topBody() && topBody().querySelector('#ev-end'); if (en) en.value = ev.target.value; }   // 選了開始日，結束日先跟著一樣（多天的再自己改）
     var t = ev.target;
     if (t.id === 'shot') onShot(t.files[0]);

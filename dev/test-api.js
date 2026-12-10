@@ -434,6 +434,19 @@ ok(r.data.kpi.jSent === 1 && r.data.kpi.jUnread === 0, '晨報週誌統計', r.d
   r = c4b('ext.note', { id: 'C2026-2', text: '已致電顧客', help: true }, tj); ok(r.ok && r.data.todo.help, '客訴：可以補充說明並請營運經理協助', r);
 }
 
+// --- 門市活動時程 ---
+r = call('promo.add', { title: '造型磁鐵會員回饋', start: '2026-12-01', end: '2026-12-14', scope: '全門市', note: '滿額贈' }, jill); ok(r.ok && r.data.id, '督導可以新增門市活動', r);
+{ const pid = r.data.id;
+  r = call('events.list', { from: '2026-12-07', to: '2026-12-13' }, gongwu); ok(r.ok && r.data.promos.length === 1 && r.data.promos[0].title === '造型磁鐵會員回饋' && r.data.promos[0].by, '部門窗口也看得到門市活動', r.ok ? r.data.promos : r);
+  r = call('events.list', { from: '2026-12-15', to: '2026-12-21' }, jill); ok(r.ok && r.data.promos.length === 0, '期間外不會列出門市活動');
+  r = call('promo.update', { id: pid, title: '造型磁鐵會員回饋', start: '2026-12-01', end: '2026-12-20', scope: '直營店' }, gongwu); ok(r.ok, '別人建立的門市活動，其他人也可以調整', r);
+  r = call('events.list', { from: '2026-12-15', to: '2026-12-21' }, robert); ok(r.ok && r.data.promos.length === 1 && r.data.promos[0].end === '2026-12-20' && r.data.promos[0].scope === '直營店', '調整後的期間與適用門市有更新', r.ok ? r.data.promos : r);
+  ok(!call('promo.add', { title: '', start: '2026-12-01' }, jill).ok && !call('promo.add', { title: 'x', start: '12/1' }, jill).ok && !call('promo.add', { title: 'x', start: '2026-01-01', end: '2026-12-31' }, jill).ok && !call('promo.add', { title: 'x', start: '2026-12-01' }).ok, '門市活動：沒名稱、日期錯、期間太長、未登入都會被擋');
+  r = call('promo.add', { title: '單日活動', start: '2026-12-05', end: '2026-12-01' }, jill); ok(r.ok && call('events.list', { from: '2026-12-05', to: '2026-12-05' }, jill).data.promos.some(p => p.title === '單日活動' && p.end === '2026-12-05'), '門市活動：結束日早於開始日時當成單日');
+  r = call('promo.delete', { id: pid }, joyce); ok(r.ok && !call('events.list', { from: '2026-12-07', to: '2026-12-13' }, jill).data.promos.some(p => p.id === pid), '門市活動可以刪除', r);
+  ok(!call('promo.update', { id: pid, title: 'x', start: '2026-12-01' }, jill).ok && !call('promo.delete', { id: pid }, jill).ok, '已刪除的門市活動不能再改');
+}
+
 // --- Google 評論（評論監測的資料） ---
 {
   const U = 'https://raw.githubusercontent.com/johney8590-svg/ug-review-monitor/main/docs/data/dashboard.json';

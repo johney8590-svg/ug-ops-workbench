@@ -240,3 +240,11 @@ details.more .item.mt{padding:10px 0;border-top:1px solid var(--line)}
 .item.rv .rvact input{width:100%}
 .item.rv .rvact .seg button{min-height:36px;padding:4px;font-size:13px}
 .rvfoot{margin-top:6px}
+
+/* 門市活動時程 */
+.pg tr.pg-pm th,.pg tr.pg-pm td{background:var(--warn-soft,#F7F0DD);border-bottom:2px solid var(--line-2)}
+.pg tr.pg-pm .pg-n{color:var(--warn-ink)}
+.pg-e.t-p{border-left-color:var(--warn);font-weight:700}
+.pg tr.pg-pm .pg-add{min-height:22px;font-size:14px}
+.pm-strip{margin:10px 0}
+.pm-strip .ev.pm{display:block;width:100%;text-align:left;border-left:3px solid var(--warn);padding:4px 0 4px 8px;margin-top:6px;background:none}

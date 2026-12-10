@@ -18,6 +18,7 @@ const TABS = {
   postacks: ['postId', 'account', 'at'],
   mytodos:  ['id', 'createdAt', 'owner', 'by', 'text', 'store', 'due', 'note', 'doneAt', 'doneBy'],
   reviewlog: ['id', 'store', 'status', 'note', 'by', 'at'],
+  promos:   ['id', 'title', 'start', 'end', 'scope', 'note', 'createdBy', 'updatedBy', 'updatedAt'],
   ratings:  ['date', 'data'],
   calendar: ['date', 'name', 'kind'],
   sessions: ['tokenHash', 'account', 'expires'],

@@ -404,7 +404,7 @@ function eventsList_(me, d) {
   const who = str_(d.who, 60);
   const list = Store.rows('events').filter(function (e) { return ok[e.who] && (!who || e.who === who) && e.start <= to && e.end >= from; }).map(eventView_)
     .sort(function (a, b) { return a.start.localeCompare(b.start) || a.name.localeCompare(b.name); });
-  return { today: today, from: from, to: to, events: list, days: calendarDays_(from, to), stores: eventStores_(me), people: people.map(function (p) { return { account: p.account, name: p.name, dept: p.dept, role: p.role }; }), types: EVENT_TYPES };
+  return { today: today, from: from, to: to, events: list, promos: promosIn_(from, to), days: calendarDays_(from, to), stores: eventStores_(me), people: people.map(function (p) { return { account: p.account, name: p.name, dept: p.dept, role: p.role }; }), types: EVENT_TYPES };
 }
 /** 排行程用的門市清單：自己負責的排前面，其他門市附上負責督導（去別人的店巡訪也能排）。 */
 function eventStores_(me) {

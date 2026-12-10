@@ -124,6 +124,16 @@ const URL_ = 'http://localhost:' + process.env.PORT + '/';
   const ics = await (await fetch(calUrl)).text(); ok(/BEGIN:VCALENDAR/.test(ics) && /台北公館店/.test(ics), '訂閱網址回傳行事曆');
   await shot(p, '7-cal');
   await p.click('[data-act=back]');
+  // 門市活動時程
+  await p.waitForSelector('.pm-strip'); await p.click('.pm-strip [data-act=pm-new]'); await p.fill('#pm-title', '造型磁鐵會員回饋');
+  const pmDay = await p.inputValue('#pm-start'); await p.fill('#pm-scope', '直營店'); await p.click('[data-act=pm-add]'); ok(await toast(p, /已新增門市活動/), '門市活動：可以新增');
+  await p.waitForSelector('.pm-strip .ev.pm'); ok(/造型磁鐵會員回饋/.test(await p.textContent('.pm-strip')) && /直營店/.test(await p.textContent('.pm-strip')), '門市活動：我的行程最上面看得到');
+  await p.click('[data-name=scope][data-v=all]'); await p.waitForSelector('.pg tr.pg-pm');
+  ok(await p.evaluate(() => document.querySelector('.pg tbody tr').classList.contains('pg-pm')) && await p.locator('.pg tr.pg-pm td[class*=today] .pg-e.t-p').count() === 1, '門市活動：同仁行程表最上面一列，排在活動當天');
+  await shot(p, '7b-promo');
+  await p.click('.pg tr.pg-pm .pg-e.t-p'); await p.fill('#pm-title', '造型磁鐵（延長）'); await p.click('[data-act=pm-save]'); await p.waitForFunction(() => /造型磁鐵（延長）/.test(document.getElementById('view').textContent)); ok(true, '門市活動：可以修改');
+  await p.click('.pg tr.pg-pm .pg-e.t-p'); await p.click('[data-act=pm-del]'); await p.click('[data-act=pm-del]'); await p.waitForFunction(() => !document.querySelector('.pg tr.pg-pm .pg-e.t-p')); ok(true, '門市活動：可以刪除');
+  await p.click('[data-name=scope][data-v=mine]'); await p.waitForSelector('.day');
   // 重新整理仍保持登入；登出後失效
   await p.reload(); await p.waitForSelector('nav.tabs'); ok(true, '重新整理仍登入');
   await p.click('[data-act=account]'); await p.click('[data-act=logout]'); await p.waitForSelector('#lg-a');
