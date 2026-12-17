@@ -24,7 +24,7 @@ function lineCode_(me) {
   audit_(me.account, 'line.code', '');
   return { code: code };
 }
-function lineUnbind_(me) { withLock_(function () { Store.update('people', me._row, { lineId: '' }); }); audit_(me.account, 'line.unbind', ''); return {}; }
+function lineUnbind_(me) { withLock_(function () { Store.update('people', me._row, { lineId: '' }); }); audit_(me.account, 'line.unbind', ''); supLineSyncSafe_(); return {}; }
 /** LINE 平台打進來的 webhook：只處理「綁定 123456」。 */
 function lineWebhook_(body) {
   (body.events || []).slice(0, 20).forEach(function (ev) {
@@ -36,7 +36,7 @@ function lineWebhook_(body) {
     if (account) {
       cache.remove('linebind:' + m[1]);
       const p = person_(account);
-      if (p && yes_(p.active)) { withLock_(function () { Store.update('people', p._row, { lineId: uid }); }); audit_(account, 'line.bind', ''); reply = '綁定完成，' + p.name + '。之後工作台的通知會傳到這裡。'; }
+      if (p && yes_(p.active)) { withLock_(function () { Store.update('people', p._row, { lineId: uid }); }); audit_(account, 'line.bind', ''); supLineSyncSafe_(); reply = '綁定完成，' + p.name + '。之後工作台的通知會傳到這裡。'; }
     }
     if (lineOn_() && ev.replyToken) lineCall_('reply', { replyToken: ev.replyToken, messages: [{ type: 'text', text: reply }] });
   });

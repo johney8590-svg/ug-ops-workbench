@@ -21,7 +21,7 @@ function makeSheet(name) {
         setNumberFormat() { return this; }
       };
     },
-    appendRow(a) { rows.push(a.map(lit)); }, insertRowsAfter() {}, deleteRow(n) { rows.splice(n - 1, 1); }, setFrozenRows() {}
+    appendRow(a) { rows.push(a.map(lit)); }, clearContents() { rows.length = 0; }, hideSheet() {}, insertRowsAfter() {}, deleteRow(n) { rows.splice(n - 1, 1); }, setFrozenRows() {}
   };
 }
 function makeBook() {
@@ -68,7 +68,7 @@ function load(opts) {
   };
   const dir = path.join(__dirname, '..', 'backend');
   const src = fs.readdirSync(dir).filter(f => f.endsWith('.gs')).sort().map(f => fs.readFileSync(path.join(dir, f), 'utf8')).join('\n;\n') +
-    '\n;globalThis.__gas = { doPost, doGet, setup, issuePasswords, importStores, resetPassword, setAllPasswords, setAllPasswordsKeep, checkFormats, repairText, isHiddenStore_, importSchedule_, syncReviews_, checkReviews, Store, hashPw_, computeMetrics_, warmCache, scanPostFolders_, syncQsc_, seedCalendar };';
+    '\n;globalThis.__gas = { doPost, doGet, setup, issuePasswords, importStores, resetPassword, setAllPasswords, setAllPasswordsKeep, checkFormats, repairText, isHiddenStore_, importSchedule_, syncReviews_, checkReviews, Store, hashPw_, computeMetrics_, warmCache, scanPostFolders_, syncQsc_, seedCalendar, supLineReport_, syncSupLine };';
   vm.createContext(sandbox);
   vm.runInContext(src, sandbox, { filename: 'backend.gs' });
   return { gas: sandbox.__gas, books, props, cache, files, mails, folders, fetches };

@@ -334,6 +334,16 @@ ok(r.data.kpi.jSent === 1 && r.data.kpi.jUnread === 0, '晨報週誌統計', r.d
   e9.fetches.length = 0;
   r = c9('post.add', { cat: '營運', title: 'x', publish: true }, tr); ok(r.ok && e9.fetches.length === 0, 'LINE：沒有人綁定時不呼叫 LINE', r);
   r = c9('line.unbind', {}, tr); ok(r.ok && !bound().length, 'LINE：可以解除綁定');
+  // 督導 LINE 對照同步給修繕系統（修繕／物料異常推播 @ 督導用）
+  const uj = 'U' + 'c'.repeat(32), cj = c9('line.code', {}, tj).data.code;
+  say(uj, '綁定 ' + cj);
+  const sl = e9.books.REPAIR.getSheetByName('sup_line');
+  const slRows = sl ? sl._rows.slice(1).filter(x => x[0]) : [];
+  ok(sl && slRows.length === 1 && slRows[0][1] === uj && /jill|Jill/i.test(String(slRows[0][0]) + slRows[0][2]), '督導 LINE 對照：督導綁定後寫入修繕試算表 sup_line 分頁', sl ? sl._rows : 'no sheet');
+  const rep9 = e9.gas.supLineReport_();
+  ok(rep9.bound.length === 1 && rep9.unbound.length >= 1 && JSON.stringify(rep9).indexOf(uj) < 0, '督導 LINE 對照：報表只列姓名', rep9);
+  r = c9('line.unbind', {}, tj); const sl2 = e9.books.REPAIR.getSheetByName('sup_line')._rows.slice(1).filter(x => x[0]);
+  ok(r.ok && sl2.length === 0, '督導 LINE 對照：解除綁定後移除', sl2);
 }
 
 // --- 行程：同一天勾多間門市（含別人的店）---
