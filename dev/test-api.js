@@ -346,6 +346,19 @@ ok(r.data.kpi.jSent === 1 && r.data.kpi.jUnread === 0, '晨報週誌統計', r.d
   ok(r.ok && sl2.length === 0, '督導 LINE 對照：解除綁定後移除', sl2);
 }
 
+// --- 離職停用帳號 ---
+{
+  const eD = seed(load({ props: {} }), { sample: false });
+  const cD = (action, data, token) => JSON.parse(eD.gas.doPost({ postData: { contents: JSON.stringify({ action, data, token }) } }).content);
+  const tJoyce = cD('login', { account: 'joyce', password: 'ugdemo1234' }).data.token;
+  let threw = false; try { eD.gas.deactivateAccount('nobody-here'); } catch (e) { threw = true; }
+  ok(threw, '停用帳號：找不到人時不動作');
+  const msg = eD.gas.deactivateAccount('JOYCE');
+  r = cD('home', {}, tJoyce); ok(/已停用/.test(msg) && !r.ok && r.code === 'auth', '停用帳號：已登入的憑證立即失效', r);
+  r = cD('login', { account: 'joyce', password: 'ugdemo1234' }); ok(!r.ok, '停用帳號：無法再登入', r);
+  r = cD('login', { account: 'jill', password: 'ugdemo1234' }); ok(r.ok, '停用帳號：其他人不受影響', r);
+}
+
 // --- 行程：同一天勾多間門市（含別人的店）---
 {
   r = call('events.list', { from: '2026-12-07', to: '2026-12-13' }, jill);

@@ -105,6 +105,25 @@ function issuePasswords() {
   return '已產生 ' + out.length + ' 組初始密碼，請看「初始密碼」分頁。個別發給同仁後請刪除該分頁；同仁第一次登入會被要求改密碼。';
 }
 
+/**
+ * 同仁離職：停用帳號（立刻無法登入，已登入的也會失效）、解除 LINE 綁定、作廢行事曆訂閱網址。歷史紀錄都保留。
+ * q 可以是帳號，或姓名的一部分（不分大小寫）；必須剛好對到一個啟用中的人，否則不動作。
+ */
+function deactivateAccount(q) {
+  Store.reset();
+  const t = String(q || '').trim().toLowerCase();
+  if (!t) throw new Error('請指定帳號或姓名');
+  const hit = Store.rows('people').filter(function (p) {
+    return yes_(p.active) && (String(p.account).toLowerCase() === t || String(p.name || '').toLowerCase().indexOf(t) >= 0);
+  });
+  if (hit.length !== 1) throw new Error(hit.length ? '符合的人不只一位（' + hit.map(function (p) { return p.name; }).join('、') + '），請改用帳號' : '找不到啟用中的帳號');
+  const p = hit[0];
+  withLock_(function () { Store.update('people', p._row, { active: '', lineId: '', calToken: '' }); });
+  audit_('admin', 'account.deactivate', p.account);
+  supLineSyncSafe_();
+  return '已停用 ' + p.name + '（' + p.account + '）';
+}
+
 function resetPassword(account) {
   Store.reset();
   const p = person_(String(account || '').trim().toLowerCase());
