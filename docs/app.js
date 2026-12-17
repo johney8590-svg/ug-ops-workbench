@@ -148,8 +148,10 @@
   function tabsFor() {
     if (S.me.role === 'director') return [['brief', '晨報'], ['home', '督導'], ['sched', '行程'], ['journal', '週誌'], ['todos', '待辦'], ['posts', '公告']];
     if (S.me.role === 'supervisor') return [['home', '我的門市'], ['sched', '行程'], ['journal', '週誌'], ['todos', '待辦'], ['posts', '公告']];
+    if (opsBack()) return [['todos', '待辦'], ['stores', '門市'], ['sched', '行程'], ['jstats', '週誌繳交'], ['posts', '公告']];
     return [['todos', '待辦'], ['sched', '行程'], ['posts', '公告']];
   }
+  function opsBack() { return S.me && S.me.role === 'dept' && S.me.dept === '營運後勤'; }
   function start() {
     S.sched.from = monday(S.today); S.sched.month = S.today.slice(0, 7); S.jweek = monday(S.today);
     var tabs = tabsFor();
@@ -317,10 +319,11 @@
     if (d.complaints) h += '<div class="sec"><h2>客訴</h2>' + (/^https:\/\//.test(d.complaints.url) ? '<a class="btn sm right" target="_blank" rel="noopener noreferrer" href="' + esc(d.complaints.url) + '">開啟客訴紀錄表</a>' : '') + '</div>' +
       '<div class="kpis"><div class="kpi"><div class="k">未結案</div><div class="v num' + (d.complaints.open ? ' down' : '') + '">' + d.complaints.open + '</div></div><div class="kpi"><div class="k">本月</div><div class="v num">' + d.complaints.m + '</div></div><div class="kpi"><div class="k">近 90 天</div><div class="v num">' + d.complaints.d90 + '</div></div></div>';
     h += reviewsHtml(d.reviews);
-    h += '<div class="sec"><h2>待辦（' + d.todos.length + '）</h2><button class="btn sm right" data-act="report">＋ 拍照回報</button></div><div class="card">' +
+    var ro = S.me.role === 'dept';   // 營運後勤看門市是只讀的：不能回報、不能寫訪店紀錄
+    h += '<div class="sec"><h2>待辦（' + d.todos.length + '）</h2>' + (ro ? '' : '<button class="btn sm right" data-act="report">＋ 拍照回報</button>') + '</div><div class="card">' +
       (d.todos.length ? d.todos.map(function (t) { return todoHtml(t, 'store'); }).join('') : '<div class="empty">沒有未結案的待辦</div>') + '</div>';
     if (d.anomaly && d.anomaly.length) h += '<div class="sec"><h2>本月物料異常通報（' + d.anomaly.length + '）</h2></div><div class="note">當月新增的只是通報，相關部門處理中，不算待辦；跨月還沒處理完才會列入逾期。</div><div class="card">' + d.anomaly.map(function (t) { return todoHtml(t, 'store'); }).join('') + '</div>';
-    h += '<div class="sec"><h2>訪店紀錄</h2></div><div id="vform">' + visitForm() + '</div>';
+    if (!ro) h += '<div class="sec"><h2>訪店紀錄</h2></div><div id="vform">' + visitForm() + '</div>';
     if (d.visits.length) h += '<div class="sec"><h2>最近紀錄</h2></div><div class="card">' + d.visits.map(visitHtml).join('') + '</div>';
     sp.body.innerHTML = h;
   }
@@ -440,7 +443,7 @@
     return days.filter(function (x) { return x.date === day; }).map(function (x) { return '<span class="hol ' + (x.kind === '節日' ? 'fest' : x.kind === '補班' ? 'work' : 'off') + '">' + esc(x.name) + '</span>'; }).join('');
   }
   function schedHead() {
-    return seg('smode', [['week', '週'], ['month', '月']], S.sched.mode) + seg('scope', [['mine', '我的行程'], ['all', S.me.role === 'director' ? '全部同仁' : '同組同仁']], S.sched.scope);
+    return seg('smode', [['week', '週'], ['month', '月']], S.sched.mode) + seg('scope', [['mine', '我的行程'], ['all', S.me.role === 'director' ? '全部同仁' : opsBack() ? '督導行程' : '同組同仁']], S.sched.scope);
   }
   /** 「我的行程」用：把這段期間的門市活動列在最上面（同仁行程表是表格最上面那一列）。 */
   function promoStrip(d, from, to) {
@@ -473,7 +476,7 @@
   /** 看同仁行程：一個人一列，日期一欄，格子裡依序列出要去的門市。 */
   function peopleGrid(d, from, to) {
     var days = []; for (var x = from; x <= to; x = addDays(x, 1)) days.push(x);
-    var people = (S.me.role === 'director' ? d.people.filter(function (p) { return p.role === 'supervisor'; }) : d.people.slice()).sort(function (a, b) { return (b.account === S.me.account) - (a.account === S.me.account) || (a.role === 'dept') - (b.role === 'dept') || 0; });
+    var people = (S.me.role === 'director' ? d.people.filter(function (p) { return p.role === 'supervisor'; }) : opsBack() ? d.people.filter(function (p) { return p.role === 'supervisor' || p.account === S.me.account; }) : d.people.slice()).sort(function (a, b) { return (b.account === S.me.account) - (a.account === S.me.account) || (a.role === 'dept') - (b.role === 'dept') || 0; });
     var isOff = function (day) { var m = d.days.filter(function (k) { return k.date === day; }); return m.some(function (k) { return k.kind === '假日' || k.kind === '補假'; }) || ((dow(day) === 0 || dow(day) === 6) && !m.some(function (k) { return k.kind === '補班'; })); };
     var h = '<div class="pg-wrap"><table class="pg' + (days.length > 7 ? ' wide' : '') + '"><thead><tr><th class="pg-n">同仁</th>' + days.map(function (day) {
       var m = d.days.filter(function (k) { return k.date === day; })[0];
@@ -604,7 +607,7 @@
   function autoBlock(d) { return '<div class="sec"><h2>系統自動帶入</h2></div><div class="card small">' + d.auto.lines.map(function (l) { return '<div>・' + esc(l) + '</div>'; }).join('') + '</div>'; }
   function loadJournal() {
     if (S.me.role === 'director') return swr('journal.board', { week: S.jweek }, function (d) {
-      view().innerHTML = weekNav() + '<div class="sec"><h2>督導週誌（' + esc(md(d.due)) + ' 前交）</h2></div>' + d.rows.map(function (r) {
+      view().innerHTML = weekNav() + '<div class="sec"><h2>督導週誌（' + esc(md(d.due)) + ' 前交）</h2><button class="btn sm right" data-act="js-open">繳交統計</button></div>' + d.rows.map(function (r) {
         return '<button class="card" data-act="j-open" data-who="' + esc(r.account) + '"><div class="row"><span class="title">' + esc(r.name) + '</span><span class="chip ' + (r.state === '已送出' ? (r.read ? 'good' : 'warn') : '') + '">' + esc(r.state === '已送出' ? (r.read ? '已讀' : '待閱') : r.state) + '</span></div>' +
           '<div class="small muted num">現場 ' + r.site + '・遠端 ' + r.remote + '・抽查 ' + r.camDone + '/' + r.stores + (r.late ? '・<span class="down">逾期 ' + r.late + '</span>' : '') + '</div>' + (r.needs ? '<div class="small pre">需要協助：' + esc(r.needs) + '</div>' : '') + '</button>';
       }).join('');
@@ -699,7 +702,46 @@
       view().innerHTML = h;
     });
   }
-  var VIEWS = { posts: loadPosts, home: loadHome, sched: loadSched, journal: loadJournal, todos: loadTodos, brief: loadBrief };
+  /* ---------- 所有門市（營運後勤） ---------- */
+  function loadStores() {
+    swr('stores.all', {}, function (d) {
+      var groups = {}, order = []; d.stores.forEach(function (x) { var k = x.sup || '尚未指定督導'; if (!groups[k]) { groups[k] = []; order.push(k); } groups[k].push(x); });
+      view().innerHTML = '<div class="sec"><h2>所有門市（' + d.stores.length + '）</h2></div><p class="muted small">點門市看營收、待辦、客訴、Google 評論與最近的訪店紀錄。這裡只能看，不能回報或寫紀錄。</p>' +
+        '<input type="text" id="st-q" placeholder="輸入店名或督導名字篩選" autocomplete="off">' +
+        order.map(function (k) { return '<div class="grp"><div class="sec"><h2>' + esc(k) + '（' + groups[k].length + '）</h2></div><div class="pick">' + groups[k].map(function (x) {
+          return '<button class="btn sm" data-act="store" data-q="' + esc(x.store + ' ' + x.sup) + '" data-store="' + esc(x.store) + '">' + esc(x.store) + '</button>'; }).join('') + '</div></div>'; }).join('');
+    }).catch(failView);
+  }
+  /* ---------- 週誌繳交統計（營運經理、營運後勤） ---------- */
+  function loadJStats() {
+    swr('journal.stats', { week: S.jsweek || '' }, function (d) {
+      S.jsweek = d.sel.week;
+      var cur = d.weeks[0].week, sel = d.sel, done = sel.total - sel.notYet.length, overdue = d.today > sel.due;
+      var cellHtml = function (c) {
+        if (c.status === 'ontime') return '<span class="chip good" title="' + esc(c.sentAt) + '">準時</span>';
+        if (c.status === 'late') return '<span class="chip warn" title="' + esc(c.sentAt) + '">遲 ' + c.lateDays + ' 天</span>';
+        if (c.status === 'missing') return '<span class="chip bad">未交</span>';
+        return '<span class="small muted">' + (c.draft ? '草稿中' : '未到期') + '</span>';
+      };
+      var h = (S.me.role === 'director' ? '<div class="btns"><button class="btn sm" data-act="tab" data-tab="journal">← 回週誌</button></div>' : '') +
+        '<div class="row"><button class="btn sm" data-act="jswk" data-n="-7"' + (sel.week <= d.weeks[d.weeks.length - 1].week ? ' disabled' : '') + ' aria-label="上一週">←</button><b class="num">' + esc(md(sel.week)) + ' – ' + esc(md(sel.end)) + '</b>' +
+        '<button class="btn sm" data-act="jswk" data-n="7"' + (sel.week >= cur ? ' disabled' : '') + ' aria-label="下一週">→</button></div>' +
+        '<div class="kpis"><div class="kpi"><div class="k">已送出</div><div class="v num">' + done + ' / ' + sel.total + '</div><div class="s num">期限 ' + esc(md(sel.due)) + '</div></div>' +
+        '<div class="kpi"><div class="k">' + (overdue ? '逾期未交' : '還沒交') + '</div><div class="v num' + (sel.notYet.length && overdue ? ' down' : '') + '">' + sel.notYet.length + '</div><div class="s">' + (sel.notYet.length ? esc(sel.notYet.map(function (x) { return x.name; }).join('、')) : '全部交齊') + '</div></div></div>';
+      if (sel.notYet.length) {
+        var noLine = sel.notYet.filter(function (x) { return !x.line; });
+        h += '<div class="card"><div class="btns"><button class="btn primary grow" data-act="js-remind"' + (d.line ? '' : ' disabled') + '>用 LINE 提醒還沒交的 ' + sel.notYet.length + ' 位</button><button class="btn grow" data-act="js-copy" data-text="' + esc('週誌提醒：' + md(sel.week) + '–' + md(sel.end) + ' 還沒交的有 ' + sel.notYet.map(function (x) { return x.name; }).join('、') + '，請在 ' + md(sel.due) + ' 前送出。') + '">複製提醒文字</button></div>' +
+          (d.line ? (noLine.length ? '<div class="small muted">' + esc(noLine.map(function (x) { return x.name; }).join('、')) + ' 還沒綁定 LINE，收不到提醒，請另外通知。</div>' : '') : '<div class="small muted">LINE 通知尚未啟用，請用複製文字的方式提醒。</div>') + '</div>';
+      }
+      h += '<div class="sec"><h2>近 ' + d.weeks.length + ' 週繳交狀況</h2></div><div class="pg-wrap"><table class="pg js"><thead><tr><th class="pg-n">督導</th>' + d.weeks.map(function (w) {
+        return '<th class="' + (w.week === sel.week ? 'today' : '') + '"><span class="num">' + esc(md(w.week)) + '</span> 週</th>'; }).join('') + '<th>準時</th><th>遲交</th><th>未交</th></tr></thead><tbody>' +
+        d.rows.map(function (r) { return '<tr><th class="pg-n">' + esc(r.name) + '</th>' + r.cells.map(function (c) { return '<td class="' + (c.week === sel.week ? 'today' : '') + '">' + cellHtml(c) + '</td>'; }).join('') +
+          '<td class="num">' + r.ontime + '</td><td class="num">' + (r.late || '—') + '</td><td class="num' + (r.missing ? ' down' : '') + '">' + (r.missing || '—') + '</td></tr>'; }).join('') + '</tbody></table></div>' +
+        '<div class="small muted">週誌要在隔週一（期限當天）結束前送出才算準時。這裡只統計有沒有交、什麼時候交，看不到週誌內容。只列目前在職的督導。</div>';
+      view().innerHTML = h;
+    }).catch(failView);
+  }
+  var VIEWS = { posts: loadPosts, home: loadHome, sched: loadSched, journal: loadJournal, todos: loadTodos, brief: loadBrief, stores: loadStores, jstats: loadJStats };
 
   /* ---------- 事件 ---------- */
   var A = {
@@ -878,6 +920,13 @@
       if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = '再按一次：舊網址會失效，需要重新訂閱'; return; }
       var body = topBody(); busy(b, api('cal.reset')).then(function (d) { calBody(body, d.url); toast('已重設，請重新訂閱'); }).catch(oops);
     },
+    jswk: function (b) { S.jsweek = addDays(S.jsweek || monday(S.today), +b.dataset.n); loadJStats(); },
+    'js-open': function () { S.jsweek = S.jweek; loadJStats(); },
+    'js-remind': function (b) {
+      if (b.dataset.sure !== '1') { b.dataset.sure = '1'; b.textContent = '再按一次送出 LINE 提醒'; return; }
+      busy(b, api('journal.remind', { week: S.jsweek })).then(function (r) { toast(r.sent.length ? '已提醒 ' + r.sent.join('、') : '還沒交的人都沒有綁定 LINE，沒有送出'); loadJStats(); }).catch(function (e) { oops(e); loadJStats(); });
+    },
+    'js-copy': function (b) { var t = b.dataset.text; try { navigator.clipboard.writeText(t).then(function () { toast('已複製'); }, function () { toast(t); }); } catch (e) { toast(t); } },
     jwk: function (b) { var n = +b.dataset.n; S.jweek = n ? addDays(S.jweek, n) : monday(S.today); loadJournal(); },
     'j-refill': function () { var d = S.data.journal.draft; ['found', 'issue', 'plan'].forEach(function (k) { view().querySelector('[data-j="' + k + '"]').value = d[k]; }); toast('已用本週紀錄重新帶入'); },
     'j-save': function (b) { busy(b, api('journal.save', jFields())).then(function () { toast('草稿已儲存'); }).catch(oops); },

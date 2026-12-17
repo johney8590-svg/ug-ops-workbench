@@ -188,6 +188,22 @@ const URL_ = 'http://localhost:' + process.env.PORT + '/';
     await shot(m, '13-mytodo');
     await m.click('.item.mt .tick'); await m.waitForFunction(() => /我的待辦（0）/.test(document.getElementById('view').textContent) && /最近完成（1）/.test(document.getElementById('view').textContent)); ok(true, '自訂待辦：打勾後移到最近完成');
     ok(await m.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), '自訂待辦：沒有水平捲動'); }
+  { // ---- 營運後勤 ----
+    const q = await open(); await login(q, 'houqin');
+    ok(await q.locator('nav.tabs button').count() === 5 && /門市/.test(await q.textContent('nav.tabs')) && /週誌繳交/.test(await q.textContent('nav.tabs')), '營運後勤：有待辦、門市、行程、週誌繳交、公告');
+    await q.click('nav.tabs [data-tab=stores]'); await q.waitForSelector('#st-q'); await q.fill('#st-q', '信義');
+    ok(await q.isVisible('[data-act=store][data-store="台北信義店"]') && await q.isHidden('[data-act=store][data-store="板橋府中店"]'), '營運後勤：門市清單可以篩選');
+    await q.click('[data-act=store][data-store="台北信義店"]'); await q.waitForFunction(() => /昨日營收/.test((document.querySelector('.sheet-body') || {}).textContent || ''));
+    ok(!(await q.locator('.sheet-body [data-act=report]').count()) && !(await q.locator('.sheet-body #vform').count()) && /Google 評論/.test(await q.textContent('.sheet-body')), '營運後勤：門市頁只能看，沒有回報與訪店紀錄表單');
+    await q.click('[data-act=back]');
+    await q.click('nav.tabs [data-tab=sched]'); await q.waitForSelector('[data-name=scope][data-v=all]'); ok(/督導行程/.test(await q.textContent('[data-name=scope][data-v=all]')), '營運後勤：行程可切到督導行程');
+    await q.click('[data-name=scope][data-v=all]'); await q.waitForSelector('.pg tr.pg-pm');
+    ok(/Jill/.test(await q.textContent('.pg')) && /Lydia/.test(await q.textContent('.pg')) && /台北公館店/.test(await q.textContent('.pg')) && !(await q.locator('.pg tbody tr:not(.pg-pm) button.pg-e').count()), '營運後勤：看得到所有督導的行程，但不能改');
+    await shot(q, '14-ops-sched');
+    await q.click('nav.tabs [data-tab=jstats]'); await q.waitForSelector('table.pg.js');
+    ok(/已送出/.test(await q.textContent('#view')) && await q.locator('table.pg.js tbody tr').count() >= 5 && await q.locator('[data-act=js-copy]').count() === 1, '營運後勤：週誌繳交統計有本週進度與各週表格');
+    ok(await q.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth), '週誌繳交統計沒有水平捲動');
+    await shot(q, '15-jstats'); }
   await browser.close(); server.close();
   console.log(`\n${pass} 通過，${fail} 失敗`);
   process.exit(fail ? 1 : 0);

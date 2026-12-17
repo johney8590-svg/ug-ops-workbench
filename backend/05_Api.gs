@@ -123,6 +123,7 @@ function visitView_(v) {
 }
 function store_(me, d) {
   const name = str_(d.store, 60);
+  if (!isDirector_(me) && !isSupervisor_(me) && !isOpsBack_(me)) fail_('沒有權限', 'forbidden');
   assertStore_(me, name);
   const s = activeStores_().filter(function (x) { return x.store === name; })[0];
   const c = ctx_();
@@ -389,10 +390,55 @@ function journalAck_(me, d) {
   return {};
 }
 
+/** 週誌繳交統計（營運經理、營運後勤）：只有繳交狀態與時間，不含週誌內容。 */
+const JSTAT_WEEKS = 8;
+function journalStats_(me, d) {
+  if (!isDirector_(me) && !isOpsBack_(me)) fail_('沒有權限', 'forbidden');
+  const today = today_(), cur = monday_(today), all = Store.rows('journals');
+  const first = all.reduce(function (a, j) { return isDate_(j.week) && (!a || j.week < a) ? j.week : a; }, '') || cur;   // 系統開始有週誌的那一週之前不算
+  const weeks = [];
+  for (let i = 0; i < JSTAT_WEEKS; i++) { const w = addDays_(cur, -7 * i); if (w >= first) weeks.push(w); }
+  const byKey = {}; all.forEach(function (j) { byKey[j.who + '|' + j.week] = j; });
+  const cell = function (who, wk) {
+    const j = byKey[who + '|' + wk], due = addDays_(wk, 7), sent = j && j.state === '已送出' ? String(j.sentAt || '') : '';
+    if (sent) { const lateDays = diffDays_(due, sent.slice(0, 10)); return { week: wk, status: lateDays > 0 ? 'late' : 'ontime', sentAt: sent.slice(0, 16), lateDays: Math.max(0, lateDays) }; }
+    return { week: wk, status: today > due ? 'missing' : 'pending', sentAt: '', lateDays: 0, draft: !!j };
+  };
+  const sups = Store.rows('people').filter(function (p) { return p.role === 'supervisor' && yes_(p.active); });
+  const rows = sups.map(function (p) {
+    const cells = weeks.map(function (w) { return cell(p.account, w); }), n = function (k) { return cells.filter(function (c) { return c.status === k; }).length; };
+    return { account: p.account, name: p.name, line: !!p.lineId, cells: cells, ontime: n('ontime'), late: n('late'), missing: n('missing') };
+  });
+  const wk = weekArg_(d), sel = weeks.indexOf(wk) >= 0 ? wk : cur;
+  const notYet = rows.filter(function (r) { const c = r.cells[weeks.indexOf(sel)]; return c.status === 'missing' || c.status === 'pending'; }).map(function (r) { return { account: r.account, name: r.name, line: r.line }; });
+  return { today: today, weeks: weeks.map(function (w) { return { week: w, end: addDays_(w, 6), due: addDays_(w, 7) }; }), rows: rows,
+    sel: { week: sel, end: addDays_(sel, 6), due: addDays_(sel, 7), total: rows.length, notYet: notYet }, line: lineOn_() };
+}
+/** 用 LINE 提醒還沒交那一週週誌的督導；同一週一天只能提醒一次。 */
+function journalRemind_(me, d) {
+  if (!isDirector_(me) && !isOpsBack_(me)) fail_('沒有權限', 'forbidden');
+  if (!lineOn_()) fail_('LINE 通知尚未啟用');
+  const st = journalStats_(me, d), wk = st.sel.week, key = 'jremind:' + wk + ':' + st.today, cache = CacheService.getScriptCache();
+  if (!st.sel.notYet.length) fail_('這一週大家都交了');
+  if (cache.get(key)) fail_('這一週今天已經提醒過了，明天再提醒');
+  const to = st.sel.notYet.filter(function (x) { return x.line; });
+  if (to.length) linePush_(to.map(function (x) { return x.account; }), '【週誌提醒】' + md_(wk) + '–' + md_(st.sel.end) + ' 的週誌還沒送出，請在 ' + md_(st.sel.due) + ' 前到工作台填寫並送出。');
+  cache.put(key, '1', 21600);
+  audit_(me.account, 'journal.remind', wk + ' ' + to.map(function (x) { return x.account; }).join(','));
+  return { sent: to.map(function (x) { return x.name; }), noLine: st.sel.notYet.filter(function (x) { return !x.line; }).map(function (x) { return x.name; }) };
+}
+/** 所有門市清單（營運經理、督導、營運後勤）。 */
+function storesAll_(me) {
+  if (!isDirector_(me) && !isSupervisor_(me) && !isOpsBack_(me)) fail_('沒有權限', 'forbidden');
+  return { stores: activeStores_().map(function (s) { return { store: s.store, zone: s.zone || '', sup: s.supervisor ? nameOf_(s.supervisor) : (s.supName || '') }; })
+    .sort(function (a, b) { return a.sup.localeCompare(b.sup) || a.store.localeCompare(b.store); }) };
+}
+
 /* ---------- 行程 ---------- */
 function visiblePeople_(me) {
   const all = Store.rows('people').filter(function (p) { return yes_(p.active); });
   if (isDirector_(me)) return all;
+  if (isOpsBack_(me)) return all.filter(function (p) { return p.account === me.account || p.role === 'supervisor' || (p.role === 'dept' && p.dept === me.dept); });   // 營運後勤看得到所有督導的行程
   return all.filter(function (p) { return p.account === me.account || (p.role === me.role && p.dept === me.dept); });
 }
 function eventsList_(me, d) {

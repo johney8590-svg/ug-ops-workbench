@@ -248,3 +248,8 @@ details.more .item.mt{padding:10px 0;border-top:1px solid var(--line)}
 .pg tr.pg-pm .pg-add{min-height:22px;font-size:14px}
 .pm-strip{margin:10px 0}
 .pm-strip .ev.pm{display:block;width:100%;text-align:left;border-left:3px solid var(--warn);padding:4px 0 4px 8px;margin-top:6px;background:none}
+
+/* 週誌繳交統計 */
+table.pg.js{width:max-content;min-width:100%;table-layout:auto}
+.pg.js td,.pg.js thead th{white-space:nowrap;text-align:center}
+.pg.js .chip{margin:0}

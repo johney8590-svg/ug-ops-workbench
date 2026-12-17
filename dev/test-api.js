@@ -457,6 +457,42 @@ ok(r.data.kpi.jSent === 1 && r.data.kpi.jUnread === 0, '晨報週誌統計', r.d
   r = c4b('ext.note', { id: 'C2026-2', text: '已致電顧客', help: true }, tj); ok(r.ok && r.data.todo.help, '客訴：可以補充說明並請營運經理協助', r);
 }
 
+// --- 營運後勤：所有門市、督導行程、週誌繳交統計 ---
+{
+  const hq = login('houqin');
+  r = call('events.list', { from: '2026-11-23', to: '2026-11-29' }, hq); ok(r.ok && r.data.people.some(p => p.account === 'jill') && r.data.people.some(p => p.account === 'lydia') && !r.data.people.some(p => p.account === 'gongwu' || p.account === 'robert'), '營運後勤：行程看得到所有督導，看不到其他部門', r.ok ? r.data.people.map(p => p.account) : r);
+  r = call('events.list', { from: '2026-11-23', to: '2026-11-29' }, gongwu); ok(r.ok && !r.data.people.some(p => p.role === 'supervisor'), '其他部門窗口：行程仍然只看得到自己部門');
+  const jev = call('events.list', { from: '2026-11-01', to: '2026-12-31' }, hq).data.events.find(e => e.who === 'jill');
+  ok(jev && !call('events.update', { id: jev.id, type: '巡店', place: 'x', start: jev.start }, hq).ok && !call('events.delete', { id: jev.id }, hq).ok, '營運後勤：督導的行程只能看不能改');
+  r = call('stores.all', {}, hq); ok(r.ok && r.data.stores.length > 5 && r.data.stores.some(x => x.store === '台北信義店' && x.sup), '營運後勤：看得到所有門市清單', r.ok ? r.data.stores.length : r);
+  r = call('store', { store: '台北信義店' }, hq); ok(r.ok && r.data.m !== undefined && r.data.todos, '營運後勤：可以打開任一門市頁', r.ok ? '' : r);
+  ok(!call('visit.add', { store: '台北信義店', mode: '現場', talk: 'x' }, hq).ok, '營運後勤：不能寫訪店紀錄');
+  ok(!call('stores.all', {}, gongwu).ok && !call('store', { store: '台北信義店' }, gongwu).ok && !call('journal.stats', {}, gongwu).ok && !call('journal.stats', {}, jill).ok, '其他部門窗口與督導不能用營運後勤的功能');
+  r = call('journal.stats', {}, hq); const js = r.ok && r.data;
+  ok(js && js.rows.length >= 5 && js.rows.every(x => x.cells.length === js.weeks.length) && js.sel.total === js.rows.length && !JSON.stringify(js).includes('found'), '營運後勤：週誌繳交統計只有狀態，沒有內容', r);
+  ok(!call('journal.get', { who: 'jill' }, hq).ok && !call('journal.board', {}, hq).ok, '營運後勤：看不到週誌內容');
+  ok(call('journal.stats', {}, robert).ok, '營運經理也看得到繳交統計');
+  r = call('journal.remind', {}, hq); ok(!r.ok && /LINE/.test(r.error || r.message || JSON.stringify(r)), 'LINE 沒啟用時不能送提醒', r);
+}
+{
+  const { TODAY } = require('./seed'), add = (d, n) => new Date(Date.parse(d + 'T00:00:00Z') + n * 864e5).toISOString().slice(0, 10), mon = d => add(d, -((new Date(d + 'T00:00:00Z').getUTCDay() + 6) % 7));
+  const e11 = seed(load({ props: { LINE_TOKEN: 'tok', APP_URL: 'https://example.com/' } }), { sample: false });
+  const c11 = (action, data, token) => JSON.parse(e11.gas.doPost({ postData: { contents: JSON.stringify({ action, data, token }) } }).content);
+  const S11 = e11.gas.Store, w0 = mon(TODAY), w1 = add(w0, -7), w2 = add(w0, -14);
+  const J = (who, week, state, sentAt) => S11.append('journals', { id: 'J' + who + week, week, who, state, found: 'f', issue: '', plan: 'p', needs: '', sentAt, readAt: '', reply: '' });
+  J('jill', w2, '已送出', add(w2, 6) + ' 20:00:00'); J('jill', w1, '已送出', add(w1, 9) + ' 09:00:00'); J('joyce', w2, '已送出', add(w2, 7) + ' 23:00:00'); J('joyce', w1, '草稿', '');
+  S11.update('people', S11.rows('people', true).find(p => p.account === 'joyce')._row, { lineId: 'Ujoyce' });
+  const hq = c11('login', { account: 'houqin', password: 'ugdemo1234' }).data.token;
+  r = c11('journal.stats', { week: w1 }, hq); const d = r.ok && r.data, row = a => d.rows.find(x => x.account === a), cellOf = (a, w) => row(a).cells.find(c => c.week === w);
+  ok(d && d.weeks.length === 3 && d.weeks[0].week === w0, '繳交統計：從系統第一份週誌那週開始算', d && d.weeks);
+  ok(d && cellOf('jill', w2).status === 'ontime' && cellOf('jill', w1).status === 'late' && cellOf('jill', w1).lateDays === 2 && cellOf('joyce', w2).status === 'ontime' && cellOf('joyce', w1).status === 'missing' && cellOf('lydia', w2).status === 'missing', '繳交統計：準時、遲交天數、未交判斷正確', d && [cellOf('jill', w1), cellOf('joyce', w1)]);
+  ok(d && cellOf('jill', w0).status === 'pending' && row('jill').ontime === 1 && row('jill').late === 1 && row('jill').missing === 0, '繳交統計：本週未到期不算未交，個人小計正確', d && row('jill'));
+  ok(d && d.sel.week === w1 && d.sel.notYet.length === d.rows.length - 1 && d.sel.notYet.some(x => x.account === 'joyce' && x.line), '繳交統計：列出那一週還沒交的人');
+  const before = e11.fetches.length; r = c11('journal.remind', { week: w1 }, hq);
+  ok(r.ok && r.data.sent.length === 1 && r.data.sent[0] === 'Joyce' && r.data.noLine.length === d.sel.notYet.length - 1 && e11.fetches.length === before + 1, '週誌提醒：只送給還沒交且有綁 LINE 的人，並回報誰沒綁', r);
+  ok(!c11('journal.remind', { week: w1 }, hq).ok && e11.fetches.length === before + 1, '週誌提醒：同一週一天只能提醒一次');
+}
+
 // --- 門市活動時程 ---
 r = call('promo.add', { title: '造型磁鐵會員回饋', start: '2026-12-01', end: '2026-12-14', scope: '全門市', note: '滿額贈' }, jill); ok(r.ok && r.data.id, '督導可以新增門市活動', r);
 { const pid = r.data.id;

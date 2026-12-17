@@ -77,6 +77,8 @@ function changePassword_(me, d) {
 
 function isDirector_(me) { return me.role === 'director'; }
 function isSupervisor_(me) { return me.role === 'supervisor'; }
+/** 營運後勤：除了自己部門的待辦，還能看所有門市（只讀）、所有督導的行程、週誌繳交統計。 */
+function isOpsBack_(me) { return me.role === 'dept' && me.dept === '營運後勤'; }
 
 /** 門市名稱比對用：去空白、去掉字尾的「店」（各系統有的帶「店」有的沒有）。 */
 function normStore_(s) { return String(s == null ? '' : s).replace(/\s+/g, '').replace(/店$/, ''); }
