@@ -564,6 +564,16 @@ r = call('promo.add', { title: '造型磁鐵會員回饋', start: '2026-12-01', 
   ok(r.ok && !r.data.me.mustChange && c6('home', {}, r.data.token).ok && !('TEMP_PASSWORD' in e6.props), '共用密碼（不強制變更）：登入後可直接使用', r);
 }
 
+{
+  const e8 = seed(load({ props: { TEMP_PASSWORD: 'Temp-pass-03' } }), { sample: false });
+  const c8 = (action, data, token) => JSON.parse(e8.gas.doPost({ postData: { contents: JSON.stringify({ action, data, token }) } }).content);
+  e8.gas.Store.append('people', { account: 'pike', name: 'Pike', role: 'supervisor', active: 'Y' });
+  const done = e8.gas.setNewPasswords();
+  r = c8('login', { account: 'pike', password: 'Temp-pass-03' });
+  ok(done.length === 1 && done[0] === 'pike' && r.ok && !r.data.me.mustChange && c8('home', {}, r.data.token).ok && !('TEMP_PASSWORD' in e8.props), '新帳號設共用密碼：只動還沒有密碼的帳號，登入後可直接使用', { done, r });
+  ok(c8('login', { account: 'jill', password: 'ugdemo1234' }).ok && !c8('login', { account: 'jill', password: 'Temp-pass-03' }).ok, '新帳號設共用密碼：原本有密碼的人不受影響');
+}
+
 // --- 初始密碼流程 ---
 const env2 = seed(load(), { passwords: false, sample: false });
 env2.gas.issuePasswords();

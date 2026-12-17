@@ -157,6 +157,28 @@ function setAllPasswords(keep) {
 }
 /** 同上，但不強制第一次登入變更密碼（營運經理 2026-11-27 決定先這樣上線；風險見 README）。 */
 function setAllPasswordsKeep() { return setAllPasswords(true); }
+/**
+ * 只幫「還沒有密碼」的新帳號設密碼（已經有密碼的人完全不動），不強制第一次登入修改。
+ * 用法同上：先在「指令碼屬性」加一筆 TEMP_PASSWORD，再執行這個函式；執行完會自動把那筆屬性刪掉。
+ */
+function setNewPasswords() {
+  Store.reset();
+  const pw = String(prop_('TEMP_PASSWORD') || '');
+  if (pw.length < 8) throw new Error('請先在指令碼屬性加上 TEMP_PASSWORD（至少 8 個字元）');
+  const done = [];
+  withLock_(function () {
+    const todo = Store.rows('people').filter(function (p) { return p.account && yes_(p.active) && !p.pwHash; });
+    todo.forEach(function (p) {
+      if (ROLES.indexOf(p.role) < 0) throw new Error(p.account + ' 的 role 必須是 director、supervisor 或 dept');
+      if (p.account !== String(p.account).toLowerCase()) throw new Error('帳號請用小寫：' + p.account);
+    });
+    todo.map(function (p) { return p.account; }).forEach(function (a) { setPassword_(person_(a), pw, true); done.push(a); });
+  });
+  PropertiesService.getScriptProperties().deleteProperty('TEMP_PASSWORD');
+  audit_('admin', 'password.setnew', done.join(','));
+  console.log(done.length ? '已幫 ' + done.length + ' 個新帳號設好密碼：' + done.join('、') + '（不強制變更）' : '沒有還沒設密碼的帳號，什麼都沒改。');
+  return done;
+}
 function resetPasswordPrompt() {
   const ui = SpreadsheetApp.getUi();
   const r = ui.prompt('重設密碼', '請輸入帳號', ui.ButtonSet.OK_CANCEL);
